@@ -1,0 +1,99 @@
+{
+  "competition": "ieee-fraud-detection",
+  "kernel_ref": "ieee-fraud-xgboost-with-gpu-fit-in-40s",
+  "scenario_tag": "快速GPU基线，欺诈检测二分类，多表合并后直接建模",
+  "data_characteristics": {
+    "data_type": "多表（交易表+身份表）合并",
+    "sample_size": "大（训练集约590K行）",
+    "imbalance_ratio": "高度不平衡（约3.5%正样本）",
+    "feature_count": "原始特征约434个（合并后）"
+  },
+  "feature_strategies": [
+    {
+      "name": "缺失值填充（-999）",
+      "logic": "所有数值和类别特征统一填充常数-999",
+      "why_it_works": "避免XGBoost内部处理缺失值的开销，同时减少内存占用；-999作为异常值可被树捕获",
+      "importance": "high",
+      "code_snippet": "X_train = X_train.fillna(-999)\nX_test = X_test.fillna(-999)"
+    },
+    {
+      "name": "类别特征标签编码",
+      "logic": "对dtype为object的列，合并训练和测试集的类别后进行LabelEncoder转换",
+      "why_it_works": "将类别变量映射为整数，适配XGBoost输入要求，且避免高基数One-Hot编码带来的维度和稀疏问题",
+      "importance": "high",
+      "code_snippet": "for f in X_train.columns:\n    if X_train[f].dtype=='object' or X_test[f].dtype=='object':\n        lbl = preprocessing.LabelEncoder()\n        lbl.fit(list(X_train[f].values) + list(X_test[f].values))\n        X_train[f] = lbl.transform(list(X_train[f].values))\n        X_test[f] = lbl.transform(list(X_test[f].values))"
+    }
+  ],
+  "cv_strategy": {
+    "method": "None（全量训练）",
+    "split_logic": "无",
+    "leakage_prevention": "无（直接使用全量数据，未做验证）",
+    "n_folds": 0
+  },
+  "lgb_params": {
+    "final_params": {},
+    "tuning_order": [],
+    "most_sensitive_params": []
+  },
+  "xgb_params": {
+    "n_estimators": 500,
+    "max_depth": 9,
+    "learning_rate": 0.05,
+    "subsample": 0.9,
+    "colsample_bytree": 0.9,
+    "missing": -999,
+    "random_state": 2019,
+    "tree_method": "gpu_hist",
+    "objective": "binary:logistic",
+    "eval_metric": "auc"
+  },
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "使用 gpu_hist 树方法加速",
+      "description": "设置 tree_method='gpu_hist'，利用GPU并行计算直方图近似算法，大幅缩短训练时间",
+      "gain": "训练时间从约3500秒降至约40秒（近90倍加速），代价是AUC轻微下降",
+      "essence": "GPU加速+直方图近似（近似贪心算法）"
+    },
+    {
+      "trick": "及时释放不再使用的中间变量以降低内存占用",
+      "description": "在合并数据后立即删除原始DataFrame（如train_transaction, train_identity等），减少峰值内存",
+      "gain": "避免GPU环境下因内存不足而崩溃",
+      "essence": "内存管理技巧：及早释放无用对象"
+    },
+    {
+      "trick": "用-999填充缺失值而非均值/中位数",
+      "description": "所有缺失值统一填充为-999，既简单又节省计算资源",
+      "gain": "减少预处理步骤，保持数据原始分布特征（-999作为异常值可被树模型识别）",
+      "essence": "树模型对异常值不敏感，填充常数不影响分裂"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "GPU内存溢出",
+      "why": "合并后的DataFrame较大（~590K×434），在GPU上填充缺失值可能超显存",
+      "how_to_avoid": "提前删除不必要的中间变量（如原始表），并在填充前确保内存充足"
+    },
+    {
+      "what": "gpu_hist近似算法导致精度下降",
+      "why": "直方图近似用分箱近似替代精确贪心搜索，丢失部分分裂信息",
+      "how_to_avoid": "若精度优先，可选 tree_method='gpu_exact'（慢约6倍）或 'hist'（CPU上约7分钟）"
+    }
+  ],
+  "applicable_when": [
+    "有GPU资源且需快速迭代基线模型",
+    "数据量大、特征多，需快速获得可提交结果",
+    "对精度要求不高（如比赛早期快速探索）",
+    "需要验证XGBoost在GPU上的加速效果"
+  ],
+  "not_applicable_when": [
+    "无GPU或显存不足",
+    "对AUC等指标要求极高，不能容忍精度损失",
+    "需要深入特征工程和交叉验证调优",
+    "类别特征基数极高（Label Encoding可能引入顺序歧义）"
+  ]
+}

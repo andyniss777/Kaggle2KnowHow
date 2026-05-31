@@ -1,0 +1,687 @@
+共分析 98 个量化交易 Notebook，摘要如下：
+
+【方案1】比赛:g-research-crypto-forecasting | Notebook:13th-place-final-sub
+  任务:volatility | 市场范围:multi_asset
+  频率:minute | 数据形态:order_book
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM', 'XGBoost', 'CatBoost', 'LSTM', 'KerasNN', 'PyTorchNN', 'Ridge'] | 目标:基于 volatility 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending
+
+【方案2】比赛:g-research-crypto-forecasting | Notebook:crypto-beginner-s-try-for-simple-lgbm-en-jp
+  任务:regression | 市场范围:multi_asset
+  频率:minute | 数据形态:multi_table
+  验证:holdout | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM', 'Ridge'] | 目标:基于 regression 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending
+
+【方案3】比赛:g-research-crypto-forecasting | Notebook:crypto-forecasting-using-lgbm
+  任务:action | 市场范围:multi_asset
+  频率:minute | 数据形态:order_book
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM', 'XGBoost'] | 目标:基于 action 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending
+
+【方案4】比赛:g-research-crypto-forecasting | Notebook:detailed-api-introduction
+  任务:regression | 市场范围:multi_asset
+  频率:minute | 数据形态:order_book
+  验证:holdout | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM'] | 目标:基于 regression 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案5】比赛:g-research-crypto-forecasting | Notebook:ensemble-submission-with-on-line-fe
+  任务:action | 市场范围:multi_asset
+  频率:minute | 数据形态:order_book
+  验证:holdout | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM'] | 目标:基于 action 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案6】比赛:g-research-crypto-forecasting | Notebook:everything-you-can-do-with-a-time-series-stocks
+  任务:allocation | 市场范围:multi_asset
+  频率:minute | 数据形态:order_book
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LSTM'] | 目标:基于 allocation 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案7】比赛:g-research-crypto-forecasting | Notebook:exploring-time-series-plots-beginners-guide
+  任务:regression | 市场范围:multi_asset
+  频率:mixed | 数据形态:order_book
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM'] | 目标:基于 regression 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案8】比赛:g-research-crypto-forecasting | Notebook:g-research-plots-eda
+  任务:action | 市场范围:multi_asset
+  频率:minute | 数据形态:order_book
+  验证:holdout | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM'] | 目标:基于 action 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案9】比赛:g-research-crypto-forecasting | Notebook:g-research-starter-lgbm-pipeline
+  任务:allocation | 市场范围:multi_asset
+  频率:minute | 数据形态:order_book
+  验证:holdout | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM'] | 目标:基于 allocation 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案10】比赛:g-research-crypto-forecasting | Notebook:g-research-using-the-overlap-fully-lb-0-99
+  任务:regression | 市场范围:multi_asset
+  频率:minute | 数据形态:tabular
+  验证:holdout | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM'] | 目标:基于 regression 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案11】比赛:g-research-crypto-forecasting | Notebook:inference-3rd-place-solution
+  任务:regression | 市场范围:multi_asset
+  频率:minute | 数据形态:order_book
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM'] | 目标:基于 regression 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending
+
+【方案12】比赛:g-research-crypto-forecasting | Notebook:jane-street-1st-place-solution-crypto-pytorch
+  任务:allocation | 市场范围:multi_asset
+  频率:minute | 数据形态:order_book
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['TabNet', 'PyTorchNN'] | 目标:基于 allocation 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending
+
+【方案13】比赛:g-research-crypto-forecasting | Notebook:lgbm-embargocv-weightedpearson-lagtarget
+  任务:ranking | 市场范围:multi_asset
+  频率:minute | 数据形态:tabular
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM'] | 目标:基于 ranking 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending
+
+【方案14】比赛:g-research-crypto-forecasting | Notebook:proposal-for-a-meaningful-lb-strict-lgbm
+  任务:action | 市场范围:multi_asset
+  频率:minute | 数据形态:order_book
+  验证:holdout | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM'] | 目标:基于 action 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案15】比赛:g-research-crypto-forecasting | Notebook:recreating-target
+  任务:regression | 市场范围:multi_asset
+  频率:minute | 数据形态:order_book
+  验证:holdout | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM'] | 目标:基于 regression 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案16】比赛:g-research-crypto-forecasting | Notebook:simple-exploration-notebook-crypto-forecasting
+  任务:ranking | 市场范围:multi_asset
+  频率:minute | 数据形态:order_book
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM'] | 目标:基于 ranking 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案17】比赛:g-research-crypto-forecasting | Notebook:time-series-interpreting-acf-and-pacf
+  任务:action | 市场范围:multi_asset
+  频率:minute | 数据形态:order_book
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LSTM'] | 目标:基于 action 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案18】比赛:g-research-crypto-forecasting | Notebook:torch-lstm-baseline-training-updated
+  任务:regression | 市场范围:multi_asset
+  频率:minute | 数据形态:order_book
+  验证:holdout | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LSTM'] | 目标:基于 regression 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案19】比赛:g-research-crypto-forecasting | Notebook:training-3rd-place-solution
+  任务:ranking | 市场范围:multi_asset
+  频率:minute | 数据形态:order_book
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM'] | 目标:基于 ranking 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案20】比赛:g-research-crypto-forecasting | Notebook:tutorial-to-the-g-research-crypto-competition
+  任务:allocation | 市场范围:multi_asset
+  频率:minute | 数据形态:order_book
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM'] | 目标:基于 allocation 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案21】比赛:hull-tactical-market-prediction | Notebook:ensemble-gbm
+  任务:allocation | 市场范围:single_asset
+  频率:mixed | 数据形态:tabular
+  验证:holdout | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM', 'XGBoost', 'CatBoost'] | 目标:基于 allocation 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending
+
+【方案22】比赛:hull-tactical-market-prediction | Notebook:htmp-eda-which-makes-sense
+  任务:allocation | 市场范围:single_asset
+  频率:minute | 数据形态:order_book
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['Ridge'] | 目标:基于 allocation 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案23】比赛:hull-tactical-market-prediction | Notebook:hull-leak-safe-baseline
+  任务:regression | 市场范围:single_asset
+  频率:mixed | 数据形态:order_book
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM'] | 目标:基于 regression 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案24】比赛:hull-tactical-market-prediction | Notebook:hull-market-prediction-just-improved
+  任务:allocation | 市场范围:single_asset
+  频率:mixed | 数据形态:tabular
+  验证:holdout | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM', 'XGBoost'] | 目标:基于 allocation 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending
+
+【方案25】比赛:hull-tactical-market-prediction | Notebook:hull-starter-notebook
+  任务:allocation | 市场范围:single_asset
+  频率:daily | 数据形态:tabular
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM'] | 目标:基于 allocation 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案26】比赛:hull-tactical-market-prediction | Notebook:hull-tactical-complete-eda-deep-dive
+  任务:allocation | 市场范围:cross_section
+  频率:minute | 数据形态:order_book
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM', 'XGBoost'] | 目标:基于 allocation 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending
+
+【方案27】比赛:hull-tactical-market-prediction | Notebook:hull-tactical-elite-top-sharpe-ensemble
+  任务:allocation | 市场范围:cross_section
+  频率:mixed | 数据形态:order_book
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM', 'XGBoost'] | 目标:基于 allocation 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending
+
+【方案28】比赛:hull-tactical-market-prediction | Notebook:hull-tactical-ensemble-of-solutions-format
+  任务:allocation | 市场范围:single_asset
+  频率:mixed | 数据形态:order_book
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM', 'XGBoost', 'CatBoost', 'Ridge'] | 目标:基于 allocation 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending
+
+【方案29】比赛:hull-tactical-market-prediction | Notebook:hull-tactical-ensemble-of-solutions
+  任务:allocation | 市场范围:single_asset
+  频率:daily | 数据形态:order_book
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM', 'XGBoost', 'CatBoost', 'Ridge'] | 目标:基于 allocation 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending
+
+【方案30】比赛:hull-tactical-market-prediction | Notebook:hull-tactical-ensembling-trees-online-training-001
+  任务:allocation | 市场范围:news_multimodal
+  频率:mixed | 数据形态:news_panel
+  验证:holdout | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM', 'XGBoost', 'CatBoost'] | 目标:基于 allocation 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending
+
+【方案31】比赛:hull-tactical-market-prediction | Notebook:hull-tactical-market-prediction-demo-submission
+  任务:regression | 市场范围:single_asset
+  频率:mixed | 数据形态:order_book
+  验证:holdout | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM'] | 目标:基于 regression 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案32】比赛:hull-tactical-market-prediction | Notebook:hull-tactical-market-prediction-optimization
+  任务:allocation | 市场范围:cross_section
+  频率:mixed | 数据形态:order_book
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM', 'XGBoost', 'CatBoost', 'Ridge'] | 目标:基于 allocation 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending
+
+【方案33】比赛:hull-tactical-market-prediction | Notebook:hull-tactical-prediction-with-cnn-ensemble
+  任务:allocation | 市场范围:single_asset
+  频率:mixed | 数据形态:order_book
+  验证:holdout | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM', 'XGBoost'] | 目标:基于 allocation 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending
+
+【方案34】比赛:hull-tactical-market-prediction | Notebook:hull-tactical-solution
+  任务:allocation | 市场范围:single_asset
+  频率:minute | 数据形态:tabular
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM', 'XGBoost', 'CatBoost', 'Ridge'] | 目标:基于 allocation 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending
+
+【方案35】比赛:hull-tactical-market-prediction | Notebook:hull-tactical-viz-insights
+  任务:allocation | 市场范围:cross_section
+  频率:minute | 数据形态:order_book
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM'] | 目标:基于 allocation 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案36】比赛:hull-tactical-market-prediction | Notebook:hull2025-lbchaser-v1
+  任务:allocation | 市场范围:single_asset
+  频率:mixed | 数据形态:order_book
+  验证:holdout | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM'] | 目标:基于 allocation 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案37】比赛:hull-tactical-market-prediction | Notebook:hulltactical-advanced-online-ensemble-xgb-lg-cat
+  任务:allocation | 市场范围:single_asset
+  频率:daily | 数据形态:order_book
+  验证:holdout | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM', 'XGBoost', 'CatBoost'] | 目标:基于 allocation 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending
+
+【方案38】比赛:hull-tactical-market-prediction | Notebook:s-p-500-eda-and-trend-model
+  任务:allocation | 市场范围:news_multimodal
+  频率:minute | 数据形态:news_panel
+  验证:holdout | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['Ridge'] | 目标:基于 allocation 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案39】比赛:hull-tactical-market-prediction | Notebook:top50-test-killer-no-brain-solution
+  任务:allocation | 市场范围:single_asset
+  频率:mixed | 数据形态:multi_table
+  验证:holdout | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM'] | 目标:基于 allocation 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案40】比赛:hull-tactical-market-prediction | Notebook:trivial-solution-with-known-future
+  任务:allocation | 市场范围:single_asset
+  频率:minute | 数据形态:order_book
+  验证:holdout | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM'] | 目标:基于 allocation 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending
+
+【方案41】比赛:jane-street-market-prediction | Notebook:blending-tensorflow-and-pytorch
+  任务:action | 市场范围:single_asset
+  频率:mixed | 数据形态:tabular
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['KerasNN', 'PyTorchNN'] | 目标:基于 action 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending
+
+【方案42】比赛:jane-street-market-prediction | Notebook:blending-tensorflow-pytorch-th-0-4914
+  任务:action | 市场范围:single_asset
+  频率:mixed | 数据形态:order_book
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['KerasNN', 'PyTorchNN'] | 目标:基于 action 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending
+
+【方案43】比赛:jane-street-market-prediction | Notebook:bottleneck-encoder-mlp-keras-tuner-8601c5
+  任务:allocation | 市场范围:single_asset
+  频率:mixed | 数据形态:order_book
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['XGBoost', 'KerasNN'] | 目标:基于 allocation 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending
+
+【方案44】比赛:jane-street-market-prediction | Notebook:bottleneck-encoder-mlp-keras-tuner
+  任务:action | 市场范围:single_asset
+  频率:mixed | 数据形态:order_book
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['XGBoost', 'KerasNN'] | 目标:基于 action 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending
+
+【方案45】比赛:jane-street-market-prediction | Notebook:exploring-time-series-plots-beginners-guide
+  任务:regression | 市场范围:single_asset
+  频率:mixed | 数据形态:order_book
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM'] | 目标:基于 regression 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案46】比赛:jane-street-market-prediction | Notebook:jane-street-1st-on-leaderboard-notebook
+  任务:allocation | 市场范围:single_asset
+  频率:mixed | 数据形态:order_book
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['XGBoost', 'KerasNN'] | 目标:基于 allocation 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending
+
+【方案47】比赛:jane-street-market-prediction | Notebook:jane-street-eda-of-day-0-and-feature-importance
+  任务:allocation | 市场范围:cross_section
+  频率:minute | 数据形态:order_book
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['TabNet'] | 目标:基于 allocation 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending
+
+【方案48】比赛:jane-street-market-prediction | Notebook:jane-street-extensive-eda-pca-starter
+  任务:allocation | 市场范围:cross_section
+  频率:minute | 数据形态:order_book
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['XGBoost'] | 目标:基于 allocation 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案49】比赛:jane-street-market-prediction | Notebook:jane-street-ffill-xgboost-purgedtimeseriescv
+  任务:allocation | 市场范围:single_asset
+  频率:minute | 数据形态:order_book
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM', 'XGBoost', 'CatBoost'] | 目标:基于 allocation 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending
+
+【方案50】比赛:jane-street-market-prediction | Notebook:jane-street-neural-network-starter
+  任务:action | 市场范围:single_asset
+  频率:mixed | 数据形态:order_book
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['XGBoost', 'KerasNN'] | 目标:基于 action 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending
+
+【方案51】比赛:jane-street-market-prediction | Notebook:jane-street-supervised-autoencoder-mlp
+  任务:allocation | 市场范围:single_asset
+  频率:mixed | 数据形态:order_book
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['KerasNN'] | 目标:基于 allocation 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案52】比赛:jane-street-market-prediction | Notebook:jane-street-with-keras-nn-overfit
+  任务:action | 市场范围:single_asset
+  频率:mixed | 数据形态:order_book
+  验证:holdout | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['KerasNN'] | 目标:基于 action 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending
+
+【方案53】比赛:jane-street-market-prediction | Notebook:janestreet-nn-xgb-ensemble
+  任务:action | 市场范围:single_asset
+  频率:mixed | 数据形态:order_book
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['XGBoost', 'KerasNN'] | 目标:基于 action 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending
+
+【方案54】比赛:jane-street-market-prediction | Notebook:market-prediction-xgboost-with-gpu-fit-in-1min
+  任务:action | 市场范围:single_asset
+  频率:minute | 数据形态:order_book
+  验证:holdout | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['XGBoost', 'CatBoost'] | 目标:基于 action 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending
+
+【方案55】比赛:jane-street-market-prediction | Notebook:own-jane-street-with-keras-nn-ensemble-date85
+  任务:action | 市场范围:single_asset
+  频率:mixed | 数据形态:tabular
+  验证:holdout | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['KerasNN'] | 目标:基于 action 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending
+
+【方案56】比赛:jane-street-market-prediction | Notebook:own-jane-street-with-keras-nn
+  任务:action | 市场范围:single_asset
+  频率:mixed | 数据形态:tabular
+  验证:holdout | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['KerasNN'] | 目标:基于 action 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案57】比赛:jane-street-market-prediction | Notebook:purged-time-series-cv-xgboost-optuna
+  任务:allocation | 市场范围:cross_section
+  频率:minute | 数据形态:order_book
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['XGBoost'] | 目标:基于 allocation 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案58】比赛:jane-street-market-prediction | Notebook:pytorch-bottleneck-mlp-solution
+  任务:allocation | 市场范围:single_asset
+  频率:mixed | 数据形态:tabular
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['XGBoost', 'KerasNN', 'PyTorchNN'] | 目标:基于 allocation 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending
+
+【方案59】比赛:jane-street-market-prediction | Notebook:pytorch-embeddingsnn-resnet-tensorflow
+  任务:action | 市场范围:single_asset
+  频率:mixed | 数据形态:order_book
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['KerasNN', 'PyTorchNN'] | 目标:基于 action 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending
+
+【方案60】比赛:jane-street-market-prediction | Notebook:simple-pytorch-tensorflow-mlp
+  任务:action | 市场范围:single_asset
+  频率:mixed | 数据形态:order_book
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['KerasNN', 'PyTorchNN'] | 目标:基于 action 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending
+
+【方案61】比赛:jane-street-real-time-market-data-forecasting | Notebook:0-008-js-rmf-ensemble-xgb-nn-tabm-ridge
+  任务:regression | 市场范围:single_asset
+  频率:mixed | 数据形态:order_book
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM', 'XGBoost', 'CatBoost', 'PyTorchNN', 'Transformer', 'Ridge'] | 目标:基于 regression 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending
+
+【方案62】比赛:jane-street-real-time-market-data-forecasting | Notebook:ensemble-lgbm-xgboost-online-lag-data
+  任务:allocation | 市场范围:news_multimodal
+  频率:mixed | 数据形态:news_panel
+  验证:holdout | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM', 'XGBoost'] | 目标:基于 allocation 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending
+
+【方案63】比赛:jane-street-real-time-market-data-forecasting | Notebook:jane-street-baseline-lgb-xgb-and-catboost
+  任务:regression | 市场范围:single_asset
+  频率:mixed | 数据形态:order_book
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM', 'XGBoost', 'CatBoost'] | 目标:基于 regression 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending
+
+【方案64】比赛:jane-street-real-time-market-data-forecasting | Notebook:jane-street-ensemble-models
+  任务:regression | 市场范围:single_asset
+  频率:mixed | 数据形态:tabular
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM', 'XGBoost'] | 目标:基于 regression 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending
+
+【方案65】比赛:jane-street-real-time-market-data-forecasting | Notebook:jane-street-financial-market-responders-upvote
+  任务:regression | 市场范围:single_asset
+  频率:mixed | 数据形态:tabular
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM', 'XGBoost'] | 目标:基于 regression 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending
+
+【方案66】比赛:jane-street-real-time-market-data-forecasting | Notebook:jane-street-rmf-demo-submission
+  任务:regression | 市场范围:single_asset
+  频率:mixed | 数据形态:order_book
+  验证:holdout | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM'] | 目标:基于 regression 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案67】比赛:jane-street-real-time-market-data-forecasting | Notebook:jane-street-rmf-ensemble
+  任务:regression | 市场范围:single_asset
+  频率:mixed | 数据形态:order_book
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM', 'XGBoost', 'CatBoost', 'PyTorchNN'] | 目标:基于 regression 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending
+
+【方案68】比赛:jane-street-real-time-market-data-forecasting | Notebook:jane-street-rmf-inference-nn-xgb
+  任务:regression | 市场范围:single_asset
+  频率:mixed | 数据形态:order_book
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM', 'XGBoost', 'CatBoost', 'PyTorchNN'] | 目标:基于 regression 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending
+
+【方案69】比赛:jane-street-real-time-market-data-forecasting | Notebook:jane-street-time-series-analysis-eda-ensemble
+  任务:action | 市场范围:single_asset
+  频率:minute | 数据形态:order_book
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM', 'XGBoost', 'CatBoost', 'KerasNN', 'PyTorchNN', 'Ridge'] | 目标:基于 action 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending
+
+【方案70】比赛:jane-street-real-time-market-data-forecasting | Notebook:jane-street-tmp-solution
+  任务:regression | 市场范围:single_asset
+  频率:mixed | 数据形态:order_book
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM', 'XGBoost', 'CatBoost', 'PyTorchNN', 'Ridge'] | 目标:基于 regression 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending
+
+【方案71】比赛:jane-street-real-time-market-data-forecasting | Notebook:js-nn-xgb-ridge-pub-mytrain-weightblend-lb-0-0079
+  任务:regression | 市场范围:single_asset
+  频率:mixed | 数据形态:multi_table
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM', 'XGBoost', 'CatBoost', 'PyTorchNN', 'Ridge'] | 目标:基于 regression 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending
+
+【方案72】比赛:jane-street-real-time-market-data-forecasting | Notebook:js-weighted-ensemble-inferencev2
+  任务:regression | 市场范围:single_asset
+  频率:mixed | 数据形态:tabular
+  验证:holdout | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM', 'XGBoost', 'CatBoost'] | 目标:基于 regression 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending
+
+【方案73】比赛:jane-street-real-time-market-data-forecasting | Notebook:js2024-starter
+  任务:regression | 市场范围:single_asset
+  频率:mixed | 数据形态:tabular
+  验证:holdout | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM', 'XGBoost', 'CatBoost'] | 目标:基于 regression 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending
+
+【方案74】比赛:jane-street-real-time-market-data-forecasting | Notebook:js24-preprocessing-create-lags
+  任务:regression | 市场范围:single_asset
+  频率:mixed | 数据形态:tabular
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM'] | 目标:基于 regression 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案75】比赛:jane-street-real-time-market-data-forecasting | Notebook:jsr-ensemble-nn-with-descriptive-coding-v1
+  任务:regression | 市场范围:single_asset
+  频率:mixed | 数据形态:order_book
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM', 'XGBoost', 'CatBoost', 'PyTorchNN'] | 目标:基于 regression 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending
+
+【方案76】比赛:jane-street-real-time-market-data-forecasting | Notebook:regressor-ensemble-jane-street
+  任务:regression | 市场范围:single_asset
+  频率:mixed | 数据形态:tabular
+  验证:holdout | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM', 'XGBoost', 'CatBoost', 'KerasNN'] | 目标:基于 regression 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending
+
+【方案77】比赛:jane-street-real-time-market-data-forecasting | Notebook:stop-wasting-your-submission-times
+  任务:regression | 市场范围:single_asset
+  频率:mixed | 数据形态:order_book
+  验证:holdout | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM'] | 目标:基于 regression 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案78】比赛:jpx-tokyo-stock-exchange-prediction | Notebook:4th-place-model
+  任务:ranking | 市场范围:cross_section
+  频率:daily | 数据形态:order_book
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM'] | 目标:基于 ranking 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案79】比赛:jpx-tokyo-stock-exchange-prediction | Notebook:easy-to-understand-the-competition
+  任务:allocation | 市场范围:cross_section
+  频率:daily | 数据形态:order_book
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM'] | 目标:基于 allocation 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案80】比赛:jpx-tokyo-stock-exchange-prediction | Notebook:examples-of-higher-scores-than-perfect-predictions
+  任务:allocation | 市场范围:cross_section
+  频率:daily | 数据形态:order_book
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM'] | 目标:基于 allocation 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案81】比赛:jpx-tokyo-stock-exchange-prediction | Notebook:feature-engineering-training-with-ta
+  任务:allocation | 市场范围:cross_section
+  频率:daily | 数据形态:order_book
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM'] | 目标:基于 allocation 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案82】比赛:jpx-tokyo-stock-exchange-prediction | Notebook:jpx-5th-place-0-339
+  任务:allocation | 市场范围:cross_section
+  频率:daily | 数据形态:order_book
+  验证:holdout | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM'] | 目标:基于 allocation 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案83】比赛:jpx-tokyo-stock-exchange-prediction | Notebook:jpx-competition-metric-definition
+  任务:allocation | 市场范围:cross_section
+  频率:daily | 数据形态:tabular
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM'] | 目标:基于 allocation 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案84】比赛:jpx-tokyo-stock-exchange-prediction | Notebook:jpx-detailed-eda
+  任务:allocation | 市场范围:news_multimodal
+  频率:minute | 数据形态:news_panel
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['Ridge'] | 目标:基于 allocation 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案85】比赛:jpx-tokyo-stock-exchange-prediction | Notebook:jpx-dnn-lgbm-with-cross-validation
+  任务:ranking | 市场范围:cross_section
+  频率:daily | 数据形态:order_book
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM', 'KerasNN'] | 目标:基于 ranking 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending
+
+【方案86】比赛:jpx-tokyo-stock-exchange-prediction | Notebook:jpx-lgbm-baseline-tutorial-score-5-436
+  任务:ranking | 市场范围:cross_section
+  频率:daily | 数据形态:order_book
+  验证:holdout | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM'] | 目标:基于 ranking 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案87】比赛:jpx-tokyo-stock-exchange-prediction | Notebook:jpx-prophet-forecasting-rolling-regression
+  任务:allocation | 市场范围:cross_section
+  频率:minute | 数据形态:order_book
+  验证:holdout | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM'] | 目标:基于 allocation 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案88】比赛:jpx-tokyo-stock-exchange-prediction | Notebook:jpx-regression
+  任务:ranking | 市场范围:cross_section
+  频率:daily | 数据形态:order_book
+  验证:holdout | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM'] | 目标:基于 ranking 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案89】比赛:jpx-tokyo-stock-exchange-prediction | Notebook:jpx-simple-overfitting-model-lb-3
+  任务:allocation | 市场范围:cross_section
+  频率:daily | 数据形态:order_book
+  验证:holdout | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM'] | 目标:基于 allocation 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案90】比赛:jpx-tokyo-stock-exchange-prediction | Notebook:jpx-solution-of-previous-jpx-competition
+  任务:ranking | 市场范围:news_multimodal
+  频率:daily | 数据形态:news_panel
+  验证:holdout | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM'] | 目标:基于 ranking 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案91】比赛:jpx-tokyo-stock-exchange-prediction | Notebook:jpx-stock-market-analysis-prediction-with-lgbm
+  任务:allocation | 市场范围:cross_section
+  频率:minute | 数据形态:order_book
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM'] | 目标:基于 allocation 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案92】比赛:jpx-tokyo-stock-exchange-prediction | Notebook:jpx-top-50
+  任务:allocation | 市场范围:cross_section
+  频率:daily | 数据形态:order_book
+  验证:holdout | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM'] | 目标:基于 allocation 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案93】比赛:jpx-tokyo-stock-exchange-prediction | Notebook:lgbm-model-fe-portfolio
+  任务:ranking | 市场范围:cross_section
+  频率:daily | 数据形态:order_book
+  验证:holdout | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM'] | 目标:基于 ranking 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案94】比赛:jpx-tokyo-stock-exchange-prediction | Notebook:lightgbm-ranker-introduction
+  任务:ranking | 市场范围:cross_section
+  频率:daily | 数据形态:order_book
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM'] | 目标:基于 ranking 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案95】比赛:jpx-tokyo-stock-exchange-prediction | Notebook:train-demo
+  任务:allocation | 市场范围:cross_section
+  频率:daily | 数据形态:order_book
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM'] | 目标:基于 allocation 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案96】比赛:jpx-tokyo-stock-exchange-prediction | Notebook:useful-features-in-predicting-stock-prices
+  任务:ranking | 市场范围:cross_section
+  频率:minute | 数据形态:order_book
+  验证:holdout | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['LightGBM'] | 目标:基于 ranking 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案97】比赛:jpx-tokyo-stock-exchange-prediction | Notebook:xgboost-try2
+  任务:ranking | 市场范围:cross_section
+  频率:daily | 数据形态:order_book
+  验证:holdout | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['XGBoost'] | 目标:基于 ranking 任务的 notebook 启发式推断目标。
+  集成:single_model | 执行层:single model inference
+
+【方案98】比赛:optiver-realized-volatility-prediction | Notebook:0928-trans-5-topn-2
+  任务:volatility | 市场范围:single_asset
+  频率:minute | 数据形态:order_book
+  验证:time_series_split | 指标对齐:依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。
+  模型:['KerasNN', 'PyTorchNN', 'Transformer'] | 目标:基于 volatility 任务的 notebook 启发式推断目标。
+  集成:ensemble | 执行层:prediction blending

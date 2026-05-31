@@ -1,0 +1,83 @@
+task:
+  task_id: ""
+  agent_type: scenario
+  current_stage: phase1
+  stage_goal: ""
+  success_criteria: []
+  auto_yes: false
+
+data_summary:
+  rows: 0
+  feature_count: 0
+  label_col: label
+  segment_col: user_type
+  tag_col: tag
+  time_col: mon
+  train_rows: 0
+  oot_rows: 0
+  segments: []
+  missing_risk: unknown
+  leakage_risk: unknown
+  feature_summary: []
+
+scenario_routing:
+  recommended_scenario: null
+  confidence: null
+  reason: ""
+  constraints: []
+
+config_snapshot:
+  profile: default
+  params_summary: {}
+  guardrails: {}
+  selection_rules: {}
+  workflow_options: {}
+
+rag_context:
+  retrieval_goal: ""
+  query: ""
+  categories: []
+  top_knowledge:
+    - title: ""
+      source: ""
+      key_takeaway: ""
+      relevance_to_current_stage: ""
+  caveats: []
+  ignored_conflicts: []
+
+last_step_result:
+  status: not_run
+  artifacts: []
+  metrics: {}
+  key_findings: []
+  issues: []
+
+human_loop_state:
+  user_last_decision: none
+  user_feedback: ""
+  requested_changes: []
+  needs_confirmation: true
+
+conversation_summary:
+  completed_steps: []
+  confirmed_decisions: []
+  rejected_options: []
+  pending_questions: []
+  user_preferences_in_this_run: []
+  important_changes_since_start: []
+
+knowledge_candidate:
+  should_consider: false
+  candidate_reason: ""
+  candidate_scope: scenario
+  target_scenario_id: null
+
+execution_policy:
+  can_modify_code: false
+  can_modify_config: true
+  can_write_formal_rag: false
+  can_stage_review_queue: true
+
+instruction_for_this_turn:
+  focus: 只处理当前阶段，不展开未执行的后续步骤
+  if_next_step_needed: 必须先请求用户确认

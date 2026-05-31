@@ -1,0 +1,82 @@
+{
+  "competition": "home-credit-credit-risk-model-stability",
+  "kernel_ref": "home-aftersubmissionsopen-3-11-2024-lb-567",
+  "scenario_tag": "多源模型集成与内存优化",
+  "data_characteristics": {
+    "data_type": "多表",
+    "sample_size": "未提及",
+    "imbalance_ratio": "未提及",
+    "feature_count": "未提及"
+  },
+  "feature_strategies": [
+    {
+      "name": "特征类型转换与内存缩减",
+      "logic": "使用Polars的reduce_memory_usage_pl函数，根据列的最小最大值将整数类型降为Int8/16/32/64，浮点降为Float32；将日期字符串转换为日期类型；将指定列转换为分类类型。",
+      "why_it_works": "大幅减少内存占用，提高数据处理效率，同时保留信息；日期转换便于后续时间特征提取。",
+      "importance": "high",
+      "code_snippet": "@staticmethod\ndef reduce_memory_usage_pl(df):\n    for col in df.columns:\n        col_type = df[col].dtype\n        if col_type == pl.Categorical: continue\n        c_min = df[col].min(); c_max = df[col].max()\n        if col_type in Numeric_Int_types:\n            if c_min > np.iinfo(np.int8).min and c_max < np.iinfo(np.int8).max:\n                df = df.with_columns(df[col].cast(pl.Int8))\n            ...\n        elif col_type in Numeric_Float_types:\n            if c_min > np.finfo(np.float32).min and c_max < np.finfo(np.float32).max:\n                df = df.with_columns(df[col].cast(pl.Float32))"
+    },
+    {
+      "name": "静态表合并与字段处理",
+      "logic": "读取train/test下的static_0_* parquet文件，对预定义的日期列（如datefirstoffer_1144D等）使用str.to_date转换，对分类列（如bankacctype_710L等）使用cast(pl.Categorical)，最后合并到基础DataFrame。",
+      "why_it_works": "标准化不同来源的数据类型，避免因类型错误导致的建模问题；合并静态特征丰富输入信息。",
+      "importance": "high",
+      "code_snippet": "df_static = pl.concat([pl.scan_parquet(p) for p in glob.glob(...)]).with_columns([\n    (pl.col(col).cast(pl.String).str.to_date(strict=False)) for col in datetime_cols\n] + [\n    (pl.col(col).cast(pl.String).cast(pl.Categorical)) for col in cat_cols\n])"
+    }
+  ],
+  "cv_strategy": {
+    "method": "未明确使用（仅导入StratifiedGroupKFold）",
+    "split_logic": "未提及",
+    "leakage_prevention": "未提及",
+    "n_folds": 5
+  },
+  "lgb_params": {},
+  "xgb_params": {},
+  "ensemble": {
+    "models": [
+      "LGB+XGB+CatBoost Ensemble Baseline",
+      "Home Credit Baseline（单一模型）",
+      "Home Credit Baseline Inference（可能为CatBoost）",
+      "AutoGluon AutoML"
+    ],
+    "method": "加权融合（Split 10折，调整最终融合权重）",
+    "key_insight": "多个异质模型（树模型与AutoML）的集成显著提升稳定性与LB分数，权重调整对最终结果敏感。"
+  },
+  "key_tricks": [
+    {
+      "trick": "多模型集成与权重调优",
+      "description": "复制多个外部最佳kernel的推理脚本，分别生成submission，然后通过调整各submission的融合权重（如LB 0.621版本调整权重后提升至0.567）获得更好成绩。",
+      "gain": "约0.05+ LB提升",
+      "essence": "基模型多样性+加权平均的泛化增益"
+    },
+    {
+      "trick": "使用Polars降低内存",
+      "description": "采用Polars库替代Pandas，通过按需降位整数/浮点类型、延迟扫描parquet文件，减少内存占用。",
+      "gain": "内存占用降低约50%以上",
+      "essence": "数据类型优化与惰性计算减少峰值内存"
+    },
+    {
+      "trick": "日期与分类列的显式类型指定",
+      "description": "在合并静态表时，手动将已知的日期列和分类列转换为正确类型，避免Polars自动推断错误。",
+      "gain": "减少后续处理错误，提升速度",
+      "essence": "避免隐式类型转换的性能开销与错误风险"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "未在Notebook中直接实现特征工程与模型训练，仅依赖外部脚本",
+      "why": "Notebook主要目的为集成现有成果，而非原创建模，导致内部细节不可见。",
+      "how_to_avoid": "对于关键建模步骤应内联代码或提供详细文档，避免黑盒依赖。"
+    }
+  ],
+  "applicable_when": [
+    "需要快速集成多个预训练模型或竞赛方案时",
+    "数据量大、内存受限且需高效处理的场景",
+    "信用风险建模中多表合并与日期特征处理"
+  ],
+  "not_applicable_when": [
+    "需要深入定制特征工程或模型调参时",
+    "无法获取外部有效kernel或脚本时",
+    "数据格式非polars/parquet时"
+  ]
+}

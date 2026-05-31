@@ -1,0 +1,103 @@
+task:
+  task_id: ""
+  agent_type: scenario
+  current_stage: phase1
+  stage_goal: 完成参数搜索、方案筛选和阶段性稳定性判断
+  success_criteria:
+    - 参数搜索已收敛到可解释范围
+    - 各 segment 至少有可接受候选方案
+    - 未发现明显数据切分或泄漏问题
+  auto_yes: false
+
+data_summary:
+  rows: 0
+  feature_count: 0
+  label_col: label
+  segment_col: user_type
+  tag_col: tag
+  time_col: mon
+  train_rows: 0
+  oot_rows: 0
+  segments: []
+  missing_risk: unknown
+  leakage_risk: unknown
+  feature_summary: []
+
+scenario_routing:
+  recommended_scenario: null
+  confidence: null
+  reason: ""
+  constraints:
+    - 先遵循场景参数模板
+    - 若参数偏离场景经验过大，必须显式说明原因
+
+config_snapshot:
+  profile: default
+  params_summary:
+    base_params: {}
+    search_space: {}
+    cv_folds: null
+  guardrails:
+    gap_warn: null
+    ks_min: null
+    max_features: null
+  selection_rules: {}
+  workflow_options:
+    allow_rerun: true
+    allow_edit_then_rerun: true
+
+rag_context:
+  retrieval_goal: 为 phase1 参数搜索提供场景经验、参数边界和反模式参考
+  query: ""
+  categories: [scenario]
+  top_knowledge:
+    - title: ""
+      source: ""
+      key_takeaway: ""
+      relevance_to_current_stage: 参数搜索与收敛判断参考
+  caveats:
+    - 参数搜索必须优先围绕当前场景经验展开
+    - 如果 train 与 oot 切分不可信，停止继续搜索
+  ignored_conflicts: []
+
+last_step_result:
+  status: not_run
+  artifacts: []
+  metrics:
+    best_auc_by_segment: {}
+    gap_by_segment: {}
+    search_trials: 0
+  key_findings: []
+  issues: []
+
+human_loop_state:
+  user_last_decision: none
+  user_feedback: ""
+  requested_changes: []
+  needs_confirmation: true
+
+conversation_summary:
+  completed_steps: []
+  confirmed_decisions:
+    - 当前处于 phase1，尚未进入定版阶段
+  rejected_options: []
+  pending_questions:
+    - 当前参数边界是否还需要继续扩展
+  user_preferences_in_this_run: []
+  important_changes_since_start: []
+
+knowledge_candidate:
+  should_consider: false
+  candidate_reason: 参数搜索中出现稳定有效或明确无效的方法时可考虑沉淀
+  candidate_scope: scenario
+  target_scenario_id: null
+
+execution_policy:
+  can_modify_code: false
+  can_modify_config: true
+  can_write_formal_rag: false
+  can_stage_review_queue: true
+
+instruction_for_this_turn:
+  focus: 只判断 phase1 是否应继续搜索、收敛、重跑或调整参数边界
+  if_next_step_needed: 进入 phase2 前必须先请求用户确认

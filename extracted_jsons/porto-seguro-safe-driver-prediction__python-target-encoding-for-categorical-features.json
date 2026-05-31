@@ -1,0 +1,86 @@
+{
+  "competition": "porto-seguro-safe-driver-prediction",
+  "kernel_ref": "python-target-encoding-for-categorical-features",
+  "scenario_tag": "二分类任务，高基数类别特征编码处理",
+  "data_characteristics": {
+    "data_type": "单表",
+    "sample_size": "中",
+    "imbalance_ratio": "训练集target均值约0.036（极不平衡）",
+    "feature_count": "原始特征数量约57，其中类别特征约14个"
+  },
+  "feature_strategies": [
+    {
+      "name": "target_encoding_with_smoothing",
+      "logic": "对每个类别计算目标均值，通过sigmoid平滑函数平衡先验概率和类别均值，并添加噪声防止过拟合。公式：smoothing = 1/(1+exp(-(count-min_samples_leaf)/smoothing))，编码值 = prior*(1-smoothing) + category_mean*smoothing",
+      "why_it_works": "高基数类别特征直接one-hot会导致稀疏性和过拟合，目标编码利用目标变量信息提取特征，平滑处理可缓解小样本类别的噪声，添加噪声进一步正则化防止数据泄露",
+      "importance": "high",
+      "code_snippet": "def target_encode(trn_series, tst_series, target, min_samples_leaf=1, smoothing=1, noise_level=0):\n    temp = pd.concat([trn_series, target], axis=1)\n    averages = temp.groupby(by=trn_series.name)[target.name].agg(['mean','count'])\n    smoothing = 1/(1+np.exp(-(averages['count']-min_samples_leaf)/smoothing))\n    prior = target.mean()\n    averages[target.name] = prior*(1-smoothing) + averages['mean']*smoothing\n    ...\n    ft_trn_series = pd.merge(...)['average'].fillna(prior)\n    ft_tst_series = pd.merge(...)['average'].fillna(prior)\n    return add_noise(ft_trn_series, noise_level), add_noise(ft_tst_series, noise_level)"
+    }
+  ],
+  "cv_strategy": {
+    "method": "StratifiedKFold (5折交叉验证)",
+    "split_logic": "基于目标变量分层抽样保持分布一致",
+    "leakage_prevention": "在每一折中，只使用训练集计算目标编码并应用于验证集（特征编码在fold内完成，避免全局target leakage）",
+    "n_folds": 5
+  },
+  "lgb_params": {
+    "final_params": {},
+    "tuning_order": [],
+    "most_sensitive_params": []
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "目标编码平滑处理",
+      "description": "使用sigmoid函数根据类别样本数量动态调节先验概率和类别均值的权重，min_samples_leaf控制阈值，smoothing控制平滑曲率",
+      "gain": "经5折验证，对ps_car_11_cat等类别特征，AUC从约0.514提升至约0.532（提升约0.018）",
+      "essence": "贝叶斯收缩思想：小样本类别向全局先验收缩，减少过拟合；大样本类别信任观测均值"
+    },
+    {
+      "trick": "添加随机噪声",
+      "description": "对编码后的特征乘以 (1 + noise_level * randn)，noise_level=0.01",
+      "gain": "进一步正则化，防止测试集因精确编码而导致过拟合",
+      "essence": "标签噪声模拟，增加模型鲁棒性"
+    },
+    {
+      "trick": "在交叉验证内部分别编码",
+      "description": "每一折只使用fold训练集计算编码，再变换fold验证集和测试集，确保无未来信息泄露",
+      "gain": "避免全局target leakage导致AUC虚高",
+      "essence": "严格的时序/样本隔离"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "目标编码直接应用于全训练集再划分验证集",
+      "why": "会导致验证集包含训练集目标信息，造成过拟合评估虚高",
+      "how_to_avoid": "始终在每一折内部分别计算编码，或使用K-fold交叉编码（如CatBoost的OrderedTargetEncoding）"
+    },
+    {
+      "what": "噪声水平设置过高或过低",
+      "why": "过高破坏特征信号，过低无法有效正则化",
+      "how_to_avoid": "根据验证集性能调优，通常0.01~0.05"
+    },
+    {
+      "what": "类别在测试集中出现训练集未见过的新值",
+      "why": "编码时未知类别无法映射，fillna(prior)虽可处理但可能损失信息",
+      "how_to_avoid": "提前预留未知类别处理逻辑，或者使用更鲁棒的编码方式（如frequency编码）"
+    }
+  ],
+  "applicable_when": [
+    "高基数类别特征（>10个类别）",
+    "目标变量与类别变量存在单调或非线性关系",
+    "树模型或线性模型均可受益",
+    "样本量中等偏大，存在小样本类别"
+  ],
+  "not_applicable_when": [
+    "类别基数低（<5）且one-hot已足够",
+    "类别与目标关系完全随机",
+    "需要保持特征可解释性（编码后丧失原始类别语义）",
+    "交叉验证计算成本极高（类别特征多且fold内重复编码耗时）"
+  ]
+}

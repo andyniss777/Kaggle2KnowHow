@@ -1,0 +1,36 @@
+{
+  "competition": "home-credit-default-risk",
+  "kernel_ref": "start-here-a-gentle-introduction",
+  "scenario_tag": "信贷贷款违约二分类预测，使用主表建立基线模型",
+  "data_characteristics": {
+    "data_type": "多表（7个数据源），本笔记本仅使用主表application_train/application_test",
+    "sample_size": "大（历史贷款申请数据，具体数量未给出）",
+    "imbalance_ratio": "正样本（违约）比例较低（文中提示类别不平衡）",
+    "feature_count": "主表特征约122列（参考Home Credit数据集常见列数）"
+  },
+  "feature_strategies": [],
+  "cv_strategy": {
+    "method": "不详（笔记本未提及具体交叉验证方式）",
+    "split_logic": "不详",
+    "leakage_prevention": "不详",
+    "n_folds": 5
+  },
+  "lgb_params": {},
+  "xgb_params": {},
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [],
+  "pitfalls": [],
+  "applicable_when": [
+    "初学者入门Kaggle竞赛",
+    "快速建立基准模型时",
+    "数据量较大且特征维度适中时"
+  ],
+  "not_applicable_when": [
+    "追求高精度排名时（需使用全部数据源和复杂特征工程）",
+    "处理时序依赖或需要严格防穿越时"
+  ]
+}

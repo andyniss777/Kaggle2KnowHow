@@ -1,0 +1,167 @@
+{
+  "competition": "new_kaggle",
+  "kernel_ref": "credit-risk-prediction-training-and-eda",
+  "scenario_tag": "个人信贷违约二分类",
+  "data_characteristics": {
+    "data_type": "单表",
+    "sample_size": "中",
+    "imbalance_ratio": "正负样本比例未明确给出，从目录看有处理不平衡的后续步骤",
+    "feature_count": "12个原始特征",
+    "target_type": "分类"
+  },
+  "feature_strategies": [
+    {
+      "name": "person_age",
+      "logic": "原始数值，未做变换",
+      "why_it_works": "年龄与还款能力相关",
+      "importance": "medium",
+      "code_snippet": "data['person_age']"
+    },
+    {
+      "name": "person_income",
+      "logic": "原始数值，未做变换",
+      "why_it_works": "收入决定还款能力",
+      "importance": "high",
+      "code_snippet": "data['person_income']"
+    },
+    {
+      "name": "person_home_ownership",
+      "logic": "类别变量，直接使用或编码",
+      "why_it_works": "住房所有权反映资产稳定性和还款意愿",
+      "importance": "medium",
+      "code_snippet": "data['person_home_ownership']"
+    },
+    {
+      "name": "person_emp_length",
+      "logic": "原始数值，未做变换",
+      "why_it_works": "就业年限代表收入稳定性",
+      "importance": "medium",
+      "code_snippet": "data['person_emp_length']"
+    },
+    {
+      "name": "loan_intent",
+      "logic": "类别变量，贷款用途",
+      "why_it_works": "不同用途的风险不同",
+      "importance": "medium",
+      "code_snippet": "data['loan_intent']"
+    },
+    {
+      "name": "loan_grade",
+      "logic": "有序类别，A-G映射为数值",
+      "why_it_works": "信用评分等级是强预测变量",
+      "importance": "high",
+      "code_snippet": "data['loan_grade']"
+    },
+    {
+      "name": "loan_amnt",
+      "logic": "原始数值",
+      "why_it_works": "贷款金额越大，违约风险越高",
+      "importance": "high",
+      "code_snippet": "data['loan_amnt']"
+    },
+    {
+      "name": "loan_int_rate",
+      "logic": "原始数值",
+      "why_it_works": "利率反映市场对风险的定价",
+      "importance": "high",
+      "code_snippet": "data['loan_int_rate']"
+    },
+    {
+      "name": "loan_percent_income",
+      "logic": "loan_amnt / person_income",
+      "why_it_works": "贷款收入比直接衡量还款负担",
+      "importance": "high",
+      "code_snippet": "data['loan_percent_income'] = data['loan_amnt'] / data['person_income']"
+    },
+    {
+      "name": "cb_person_default_on_file",
+      "logic": "二值类别（Y/N），编码为0/1",
+      "why_it_works": "历史违约记录是强信号",
+      "importance": "high",
+      "code_snippet": "data['cb_person_default_on_file'].map({'Y':1,'N':0})"
+    },
+    {
+      "name": "cb_person_cred_hist_length",
+      "logic": "原始数值",
+      "why_it_works": "信用历史长度反映信用记录丰富度",
+      "importance": "medium",
+      "code_snippet": "data['cb_person_cred_hist_length']"
+    }
+  ],
+  "cv_strategy": {
+    "method": "未在Notebook前半部分展示，推测为分层K折交叉验证",
+    "split_logic": "基于目标变量分层，保持每折类别比例一致",
+    "leakage_prevention": "先拆分后预处理，避免数据泄露",
+    "n_folds": 5
+  },
+  "lgb_params": {
+    "final_params": {},
+    "tuning_order": [],
+    "most_sensitive_params": []
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "缺失值可视化（missingno）",
+      "description": "使用missingno库可视化缺失值分布，判断缺失模式",
+      "gain": "快速识别缺失值随机性或结构性缺失，指导填充策略",
+      "essence": "数据理解与缺失模式分析"
+    },
+    {
+      "trick": "单变量分析分组统计",
+      "description": "对年龄、收入等连续变量进行分段统计人数，理解分布",
+      "gain": "发现极端值（如年龄过大）和分布偏态，为异常值处理提供依据",
+      "essence": "数据分布探查"
+    },
+    {
+      "trick": "相关性热图",
+      "description": "绘制所有数值特征之间的相关系数矩阵热图",
+      "gain": "识别强相关特征（如loan_amnt与loan_percent_income），辅助特征选择和共线性处理",
+      "essence": "特征间线性关系诊断"
+    },
+    {
+      "trick": "异常值处理（目录中有专门章节）",
+      "description": "后续章节专门处理异常值，可能基于IQR或领域阈值（如年龄>100）",
+      "gain": "减少异常值对模型稳定的影响，提升泛化能力",
+      "essence": "数据清洗"
+    },
+    {
+      "trick": "AutoML（PyCaret和AutoGluon）",
+      "description": "使用PyCaret和AutoGluon自动搜索最优模型和超参数",
+      "gain": "节省手动调参时间，可能发现集成模型",
+      "essence": "自动化模型选择"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "贷款收入比（loan_percent_income）与贷款金额（loan_amnt）、收入（person_income）共线",
+      "why": "loan_percent_income = loan_amnt / person_income，导致特征间高度相关",
+      "how_to_avoid": "使用原始特征或只保留比率特征，避免同时纳入三个特征"
+    },
+    {
+      "what": "年龄和就业年限中存在极端值（如年龄超过100岁）",
+      "why": "数据采集错误或异常值，导致模型学习错误模式",
+      "how_to_avoid": "通过箱线图或领域知识设定合理阈值（例如年龄<=100），进行截断或删除"
+    },
+    {
+      "what": "缺失值处理不当导致信息损失或引入偏差",
+      "why": "loan_int_rate等特征存在缺失，若直接删除或简单均值填充可能影响模型",
+      "how_to_avoid": "使用模型预测填充或基于分组中位数填充；后续章节可能有专门处理"
+    }
+  ],
+  "applicable_when": [
+    "个人信贷违约预测任务",
+    "具有结构化表格数据，包含收入、年龄、贷款金额、信用历史等特征",
+    "目标变量为二分类（违约/非违约）"
+  ],
+  "not_applicable_when": [
+    "数据量极小（<1000条）时，复杂模型和AutoML可能过拟合",
+    "特征完全缺失或与目标无业务关联",
+    "需要解释性极强的场景（如监管合规），黑箱模型不适用（Notebook中使用了多种模型，需自行选择）"
+  ]
+}

@@ -1,0 +1,124 @@
+{
+  "competition": "porto-seguro-safe-driver-prediction",
+  "kernel_ref": "hyperparameter-grid-search-with-xgboost",
+  "scenario_tag": "保险索赔预测-二分类不平衡数据，使用XGBoost进行超参数调优",
+  "data_characteristics": {
+    "data_type": "单表",
+    "sample_size": "中（约60万样本）",
+    "imbalance_ratio": "严重不平衡（正样本约3.6%）",
+    "feature_count": "57个原始特征（从代码drop target和id后剩余特征数）"
+  },
+  "feature_strategies": [],
+  "cv_strategy": {
+    "method": "StratifiedKFold",
+    "split_logic": "分层抽样保持类别比例",
+    "leakage_prevention": "未涉及特征工程防穿越措施",
+    "n_folds": 3
+  },
+  "lgb_params": {
+    "final_params": {},
+    "tuning_order": [],
+    "most_sensitive_params": []
+  },
+  "xgb_params": {
+    "fixed_params": {
+      "learning_rate": 0.02,
+      "n_estimators": 600,
+      "objective": "binary:logistic",
+      "nthread": 1
+    },
+    "search_space": {
+      "min_child_weight": [
+        1,
+        5,
+        10
+      ],
+      "gamma": [
+        0.5,
+        1,
+        1.5,
+        2,
+        5
+      ],
+      "subsample": [
+        0.6,
+        0.8,
+        1.0
+      ],
+      "colsample_bytree": [
+        0.6,
+        0.8,
+        1.0
+      ],
+      "max_depth": [
+        3,
+        4,
+        5
+      ]
+    },
+    "search_method": "RandomizedSearchCV（随机网格搜索）",
+    "scoring": "roc_auc",
+    "n_iter": 5,
+    "n_jobs": 4,
+    "final_best_params": "未给出具体值（代码仅打印best_params_）"
+  },
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "使用随机网格搜索替代暴力网格搜索",
+      "description": "设置param_comb=5，从405种组合中随机选取5种进行交叉验证，大幅减少时间",
+      "gain": "训练时间从数小时缩短到可接受范围",
+      "essence": "在参数空间稀疏采样以快速找到近似最优解"
+    },
+    {
+      "trick": "多线程并行搜索",
+      "description": "RandomizedSearchCV设置n_jobs=4，每个XGBoost使用nthread=1，并行执行不同参数组合的交叉验证",
+      "gain": "充分利用Kaggle环境4个CPU核心，加速搜索",
+      "essence": "任务级并行与模型级单线程结合，避免资源竞争"
+    },
+    {
+      "trick": "时间计时器",
+      "description": "自定义timer函数记录搜索耗时，便于评估调优效率",
+      "gain": "明确知道执行时长，方便调整参数组合数",
+      "essence": "工程化辅助工具"
+    },
+    {
+      "trick": "AUC转Normalized Gini",
+      "description": "将ROC AUC得分转换为Normalized Gini：Gini = 2*AUC - 1",
+      "gain": "竞赛常用评价指标归一化",
+      "essence": "指标转换公式"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "折数设为3导致结果不可靠",
+      "why": "作者为了在Kaggle 1小时限制内跑完，使用3折交叉验证，但推荐5折以降低方差",
+      "how_to_avoid": "若时间允许，应设置folds=5，或使用更高效的贝叶斯优化"
+    },
+    {
+      "what": "随机搜索采样数过少（5次）无法充分探索参数空间",
+      "why": "参数组合总数405种，仅随机选5种，几乎不能找到真正最优参数",
+      "how_to_avoid": "至少随机采样20-50种组合，或在本地运行暴力网格搜索"
+    },
+    {
+      "what": "学习率固定为0.02且未作为超参数调优",
+      "why": "学习率对模型性能影响很大，固定值可能错过更优组合",
+      "how_to_avoid": "将learning_rate加入搜索空间，或与n_estimators联动调优"
+    }
+  ],
+  "applicable_when": [
+    "中等规模数据集（数万至百万样本），特征数适中",
+    "二分类任务且评价指标为AUC/Gini",
+    "需要快速获得XGBoost的近似最优参数，时间有限",
+    "Kaggle比赛环境有1小时运行限制时使用随机搜索"
+  ],
+  "not_applicable_when": [
+    "小数据集（<1000样本）时随机搜索可能不稳定",
+    "对调优精度要求极高时推荐贝叶斯优化或暴力搜索",
+    "特征工程复杂需要多次迭代调参时，随机搜索效率仍不足"
+  ]
+}

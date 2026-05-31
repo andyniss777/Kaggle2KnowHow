@@ -1,0 +1,134 @@
+{
+  "competition": "new_kaggle",
+  "kernel_ref": "car-price-prediction-linear-regression-rfe",
+  "scenario_tag": "二手车价格回归预测",
+  "data_characteristics": {
+    "data_type": "单表",
+    "sample_size": "大",
+    "imbalance_ratio": "无（回归任务）",
+    "feature_count": "原始特征约20+，清洗后保留约15个",
+    "target_type": "回归"
+  },
+  "feature_strategies": [
+    {
+      "name": "condition",
+      "logic": "对于缺失的condition，根据odometer均值区间填充（如like new对应低里程，fair对应高里程）；年份>=2019的直接填充'new'",
+      "why_it_works": "里程数直接反映车况，与condition强相关，符合业务常识",
+      "importance": "high",
+      "code_snippet": "df.loc[df['odometer'] <= like_new_odo_mean, 'condition'] = df.loc[df['odometer'] <= like_new_odo_mean, 'condition'].fillna('like new')"
+    },
+    {
+      "name": "paint_color",
+      "logic": "前向填充缺失值",
+      "why_it_works": "颜色顺序可能隐含区域或车型偏好，但前向填充仅作简单处理",
+      "importance": "low",
+      "code_snippet": "df['paint_color'] = df['paint_color'].fillna(method='ffill')"
+    },
+    {
+      "name": "drive",
+      "logic": "前向填充缺失值",
+      "why_it_works": "驱动类型与车型关联，前向填充基于排序近似",
+      "importance": "medium",
+      "code_snippet": "df['drive'] = df['drive'].fillna(method='ffill')"
+    },
+    {
+      "name": "type",
+      "logic": "前向填充缺失值",
+      "why_it_works": "车型类别具有顺序性（如SUV>sedan），前向填充合理",
+      "importance": "medium",
+      "code_snippet": "df['type'] = df['type'].fillna(method='ffill')"
+    },
+    {
+      "name": "cylinders",
+      "logic": "前向填充缺失值",
+      "why_it_works": "气缸数离散且有序，前向填充保留趋势",
+      "importance": "high",
+      "code_snippet": "df['cylinders'] = df['cylinders'].fillna(method='ffill')"
+    },
+    {
+      "name": "price (异常值处理)",
+      "logic": "截断price低于500和高于27500（基于10%和90%分位数）",
+      "why_it_works": "去除极端价格噪声，稳定线性回归系数",
+      "importance": "high",
+      "code_snippet": "quantile1, quantile3 = np.percentile(rr, [10, 90]); df = df[(df.price < 27500) & (df.price >= 500)]"
+    },
+    {
+      "name": "odometer (异常值处理)",
+      "logic": "删除odometer>=3000000的异常值，以及唯一0值",
+      "why_it_works": "极端里程（如6千万）明显为录入错误，删除避免模型扭曲",
+      "importance": "high",
+      "code_snippet": "df = df[(df.odometer < 3000000)]"
+    },
+    {
+      "name": "year (异常值处理)",
+      "logic": "删除year<=0或缺失的记录，仅保留year>1940",
+      "why_it_works": "年份必须合理，过小或0为异常",
+      "importance": "medium",
+      "code_snippet": "df = df[(df.year > 1940)]"
+    }
+  ],
+  "cv_strategy": {
+    "method": "未明确指定（Notebook截断，未展示验证方法）",
+    "split_logic": "未提供",
+    "leakage_prevention": "无涉及时间泄漏的场景",
+    "n_folds": 5
+  },
+  "lgb_params": {
+    "final_params": {},
+    "tuning_order": [],
+    "most_sensitive_params": []
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "利用odometer均值填充condition缺失值",
+      "description": "先计算各已知condition对应的odometer均值，然后根据缺失样本的odometer落在哪个均值区间来填充condition",
+      "gain": "相比直接删除或众数填充，保留了更多有效样本并增强特征与目标的逻辑关系",
+      "essence": "基于业务规则的半监督填充"
+    },
+    {
+      "trick": "基于百分位数截断目标变量和异常特征",
+      "description": "对price截断10%-90%分位数，对odometer截断上限3000000，删除year=0等",
+      "gain": "极大减少了极端值对线性回归的敏感度，提升模型稳定性和泛化能力",
+      "essence": "稳健统计预处理"
+    },
+    {
+      "trick": "前向填充（ffill）处理有序类别特征",
+      "description": "对paint_color, drive, type, cylinders使用前向填充",
+      "gain": "简单高效，适用于按行顺序有隐含排序的数据（如按时间或索引排序）",
+      "essence": "利用排序信息的填充"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "对'paint_color'使用前向填充可能引入偏差",
+      "why": "前向填充假设相邻行特征相似，但数据未排序可能导致错误填充",
+      "how_to_avoid": "应分析数据顺序，或改用众数/模型预测填充"
+    },
+    {
+      "what": "没有处理类别特征的高基数问题",
+      "why": "如'model'有大量唯一值，线性回归直接使用会过拟合或内存溢出",
+      "how_to_avoid": "对model等做频数编码或目标编码，或仅保留高频类别"
+    },
+    {
+      "what": "未进行特征缩放",
+      "why": "线性回归对尺度敏感，不同量纲的特征（如odometer与year）会导致系数失真",
+      "how_to_avoid": "使用StandardScaler或MinMaxScaler标准化"
+    }
+  ],
+  "applicable_when": [
+    "目标变量为连续值且分布较为集中（已截断异常值）",
+    "数据包含大量类别特征且存在有序填充逻辑",
+    "特征与目标之间存在线性关系假设"
+  ],
+  "not_applicable_when": [
+    "数据存在复杂非线性关系或交互作用",
+    "类别特征基数极高且无法有效编码",
+    "目标变量长尾分布严重（如极值价格区域重要）"
+  ]
+}

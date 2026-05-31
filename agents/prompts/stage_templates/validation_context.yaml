@@ -1,0 +1,56 @@
+task:
+  task_id: ""
+  agent_type: hybrid
+  current_stage: validation
+  stage_goal: 验证融合方案是否成立并决定是否进入最终报告
+  success_criteria:
+    - 已完成验证或明确验证受阻原因
+    - 已判断融合方案是否优于或不弱于基线
+    - 已明确下一步是定版、回退还是修改后重跑
+  auto_yes: false
+
+scenario_routing:
+  constraints:
+    - 验证阶段只看验证结果，不重新扩散到宽泛方案讨论
+    - 未验证成功不得当作已成立结论
+
+config_snapshot:
+  profile: hybrid
+  workflow_options:
+    allow_rerun: true
+    allow_edit_then_rerun: true
+
+rag_context:
+  retrieval_goal: 为融合验证结果解释、回退判断和下一步决策提供参考
+  categories: [scenario, kaggle]
+  top_knowledge:
+    - title: ""
+      source: ""
+      key_takeaway: ""
+      relevance_to_current_stage: 融合验证判断参考
+  caveats:
+    - 验证失败时优先解释失败原因和回退路径
+    - 验证成功也需说明与基线差异是否有实际意义
+  ignored_conflicts: []
+
+last_step_result:
+  metrics:
+    validated: false
+    train_auc: null
+    oot_auc: null
+    gap: null
+  key_findings: []
+  issues: []
+
+conversation_summary:
+  pending_questions:
+    - 当前验证结果是否足以进入最终报告
+
+knowledge_candidate:
+  should_consider: true
+  candidate_reason: 融合验证成功/失败模式、回退策略和验收标准具有复用价值时应考虑沉淀
+  candidate_scope: hybrid
+
+instruction_for_this_turn:
+  focus: 只判断融合方案验证是否通过，以及下一步动作
+  if_next_step_needed: 进入最终报告前必须先请求用户确认

@@ -1,0 +1,98 @@
+{
+  "competition": "jpx-tokyo-stock-exchange-prediction",
+  "kernel_ref": "jpx-solution-of-previous-jpx-competition",
+  "task_type": "ranking",
+  "market_scope": "news_multimodal",
+  "data_characteristics": {
+    "frequency": "daily",
+    "data_type": "news_panel",
+    "online_constraint": "time_series_api",
+    "sample_weight_used": true
+  },
+  "feature_strategies": [
+    {
+      "name": "rolling",
+      "logic": "Notebook 中明确出现 rolling 相关特征或处理逻辑。",
+      "why_it_works": "该类特征直接对应量化交易中的时序、截面或微观结构信号。",
+      "scope": "time_series",
+      "code_snippet": "We use rolling-based methods to create new features. In order to do so, we first need to \"pivot\" the initial dataset to make sure that rolling features are applying stock by stock. Once a feature is created, we can simply use the \"melt\" method and join the new feature with our current feature matrice on both \"Date\" and \"SecuritiesCode\"\n\nThis pivot/melt/join method allow to make this feature engineering in a clean and easy way\n\n[代码]\ntargets = pd.pivot_table(df, values = \"Target\", index = \"Date\", columns = \"SecuritiesCode\")"
+    },
+    {
+      "name": "rank",
+      "logic": "Notebook 中明确出现 rank 相关特征或处理逻辑。",
+      "why_it_works": "该类特征直接对应量化交易中的时序、截面或微观结构信号。",
+      "scope": "cross_section",
+      "code_snippet": "    sample_prediction['Rank'] = prices.set_index(\"SecuritiesCode\")[\"pred\"].reindex(sample_prediction[\"SecuritiesCode\"]).values\n    \n    env.predict(sample_prediction)"
+    },
+    {
+      "name": "feature",
+      "logic": "Notebook 中明确出现 feature 相关特征或处理逻辑。",
+      "why_it_works": "该类特征直接对应量化交易中的时序、截面或微观结构信号。",
+      "scope": "cross_section",
+      "code_snippet": "# JPX - Feature Engineering + BackTest + Submission\n\nThis notebook is inspired by the 2nd winning solution from the past JPX competition. I will train on data from 2017 to 2020 and backtest for 2020+.\n\nI also prepare the submission file for a end to end notebook.\n"
+    },
+    {
+      "name": "news",
+      "logic": "Notebook 中明确出现 news 相关特征或处理逻辑。",
+      "why_it_works": "该类特征直接对应量化交易中的时序、截面或微观结构信号。",
+      "scope": "cross_section",
+      "code_snippet": "https://www.jpx.co.jp/english/corporate/news/news-releases/0010/20210813-01.html\n\nHere is the diagram used, I am focusing only on the technical indicators part\n![image.png](attachment:59fef789-7291-4ec2-bc93-3e21e72cd23f.png)\n\n[代码]"
+    },
+    {
+      "name": "target",
+      "logic": "Notebook 中明确出现 target 相关特征或处理逻辑。",
+      "why_it_works": "该类特征直接对应量化交易中的时序、截面或微观结构信号。",
+      "scope": "time_series",
+      "code_snippet": "def calc_return(X,targets, keep_n):\n    '''My home made function to do the weighted score'''\n    n_stocks = X.shape[1]\n    longs = (X<keep_n)*1\n    shorts = (X>(n_stocks- keep_n - 1))*1\n"
+    }
+  ],
+  "validation_strategy": {
+    "method": "holdout",
+    "split_logic": "从 notebook 文本中检测到时序/折数关键词，推断为时间序列或分折验证。",
+    "leakage_prevention": "优先保留 purged/embargo/time split 等做法；未检测到时标记为需人工复核。",
+    "metric_alignment": "依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。"
+  },
+  "modeling": {
+    "models": [
+      "LightGBM"
+    ],
+    "objective": "基于 ranking 任务的 notebook 启发式推断目标。",
+    "sample_weight_handling": "检测到 weight 相关字段",
+    "post_processing": [
+      "rank normalization"
+    ]
+  },
+  "ensemble": {
+    "method": "single_model",
+    "why": "未检测到明显集成线索。",
+    "execution_layer": "single model inference"
+  },
+  "execution_constraints": [
+    "time_series_api",
+    "competition_runtime_limit"
+  ],
+  "key_tricks": [
+    {
+      "trick": "heuristic_keyword_summary",
+      "description": "从 notebook 文本中提取高频建模关键词并转成结构化摘要。",
+      "gain": "在无 API key 环境下仍可继续构建基础知识库。",
+      "essence": "先保留可验证的显式信息，再由后续汇总阶段做共性抽象。"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "当前结果来自本地启发式抽取而非 LLM 深度理解。",
+      "why": "环境中缺少 API 认证，无法调用远端模型做语义提炼。",
+      "how_to_avoid": "补齐 API key 后重跑 analyze_quant.py 获得更高质量抽取。"
+    }
+  ],
+  "applicable_when": [
+    "需要离线先构建基础结构化知识库",
+    "需要快速统计 notebook 中显式出现的模型/验证/特征关键词"
+  ],
+  "not_applicable_when": [
+    "需要精细归纳复杂代码隐含逻辑",
+    "需要高质量自然语言提炼和方法抽象"
+  ],
+  "extraction_mode": "heuristic"
+}

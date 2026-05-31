@@ -1,0 +1,176 @@
+{
+  "competition": "home-credit-default-risk",
+  "kernel_ref": "lightgbm-with-simple-features",
+  "scenario_tag": "多表聚合特征工程+LGBM分类器，用于信用贷款违约预测，核心思路是分组聚合统计量（min/max/mean/sum/var）和比率特征，并对信贷活跃状态和应用审批状态进行细分聚合。",
+  "data_characteristics": {
+    "data_type": "多表（application、bureau、bureau_balance、previous_application、installments_payments、credit_card_balance）",
+    "sample_size": "大（训练集约307,000条，测试集约48,744条）",
+    "imbalance_ratio": "高度不平衡，正样本（违约）约占8%，负样本约占92%",
+    "feature_count": "原始特征约120+，通过聚合和独热编码生成数百个特征"
+  },
+  "feature_strategies": [
+    {
+      "name": "DAYS_EMPLOYED_PERC",
+      "logic": "DAYS_EMPLOYED / DAYS_BIRTH",
+      "why_it_works": "反映工作年限相对于年龄的比例，间接衡量收入稳定性与还款能力",
+      "importance": "medium",
+      "code_snippet": "df['DAYS_EMPLOYED_PERC'] = df['DAYS_EMPLOYED'] / df['DAYS_BIRTH']"
+    },
+    {
+      "name": "INCOME_CREDIT_PERC",
+      "logic": "AMT_INCOME_TOTAL / AMT_CREDIT",
+      "why_it_works": "收入与贷款额度的比值，直观衡量借款人偿还能力，越高越安全",
+      "importance": "high",
+      "code_snippet": "df['INCOME_CREDIT_PERC'] = df['AMT_INCOME_TOTAL'] / df['AMT_CREDIT']"
+    },
+    {
+      "name": "ANNUITY_INCOME_PERC",
+      "logic": "AMT_ANNUITY / AMT_INCOME_TOTAL",
+      "why_it_works": "月供占收入比例，直接衡量债务负担，比率越高违约风险越大",
+      "importance": "high",
+      "code_snippet": "df['ANNUITY_INCOME_PERC'] = df['AMT_ANNUITY'] / df['AMT_INCOME_TOTAL']"
+    },
+    {
+      "name": "PAYMENT_RATE",
+      "logic": "AMT_ANNUITY / AMT_CREDIT",
+      "why_it_works": "月供与贷款总额的比值，反映贷款还清速度，比值越高还款压力越大",
+      "importance": "medium",
+      "code_snippet": "df['PAYMENT_RATE'] = df['AMT_ANNUITY'] / df['AMT_CREDIT']"
+    },
+    {
+      "name": "INCOME_PER_PERSON",
+      "logic": "AMT_INCOME_TOTAL / CNT_FAM_MEMBERS",
+      "why_it_works": "人均收入，消除家庭规模影响，更准确评估个人还款能力",
+      "importance": "medium",
+      "code_snippet": "df['INCOME_PER_PERSON'] = df['AMT_INCOME_TOTAL'] / df['CNT_FAM_MEMBERS']"
+    },
+    {
+      "name": "Bureau聚合特征（含活跃/关闭子集）",
+      "logic": "对bureau表按SK_ID_CURR分组，对数值字段做min/max/mean/var/sum聚合，同时对CREDIT_ACTIVE的Active和Closed子集分别聚合，生成BURO_*, ACTIVE_*, CLOSED_*前缀特征",
+      "why_it_works": "聚合提取用户在信贷机构的历史信用行为模式，区分活跃与已关闭贷款能捕捉不同风险信号（活跃贷款反映当前负债，已关闭反映历史表现）",
+      "importance": "high",
+      "code_snippet": "bureau_agg = bureau.groupby('SK_ID_CURR').agg({**num_aggregations, **cat_aggregations})\nactive = bureau[bureau['CREDIT_ACTIVE_Active'] == 1]\nactive_agg = active.groupby('SK_ID_CURR').agg(num_aggregations)"
+    },
+    {
+      "name": "Previous Application聚合特征（含批准/拒绝子集）",
+      "logic": "对previous_application表按SK_ID_CURR分组，对数值字段做min/max/mean/var/sum聚合，同时对NAME_CONTRACT_STATUS的Approved和Refused子集分别聚合（代码截断但核心思路相同），生成PREV_*, APPROVED_*, REFUSED_*前缀特征",
+      "why_it_works": "用户历史借贷申请行为（金额、决策时长、拒绝原因等）能预测当前违约倾向；批准申请反映通过后的还款表现，拒绝申请反映申请质量",
+      "importance": "high",
+      "code_snippet": "prev_agg = prev.groupby('SK_ID_CURR').agg({**num_aggregations, **cat_aggregations})\n# 随后对approved和refused子集做相同聚合（代码未完全展示）"
+    },
+    {
+      "name": "Bureau Balance聚合特征",
+      "logic": "对bureau_balance表按SK_ID_BUREAU分组，对MONTHS_BALANCE做min/max/size，对独热编码列做mean，然后合并到bureau表后再做总数聚合",
+      "why_it_works": "捕获信贷账户月度余额变化模式（如逾期天数、余额波动），反映还款行为稳定性",
+      "importance": "medium",
+      "code_snippet": "bb_agg = bb.groupby('SK_ID_BUREAU').agg(bb_aggregations)\nbureau = bureau.join(bb_agg, how='left', on='SK_ID_BUREAU')"
+    },
+    {
+      "name": "One-Hot Encoding",
+      "logic": "对所有object类型字段（包括bureau、bureau_balance、previous_application的类别变量）使用pd.get_dummies进行独热编码，dummy_na=True保留缺失类别",
+      "why_it_works": "将类别变量转换为数值特征，便于树模型处理，同时保留缺失值信息",
+      "importance": "high",
+      "code_snippet": "df = pd.get_dummies(df, columns=categorical_columns, dummy_na=nan_as_category)"
+    }
+  ],
+  "cv_strategy": {
+    "method": "标准K折交叉验证（KFold）",
+    "split_logic": "随机切分，不按时间或分层抽样",
+    "leakage_prevention": "所有特征均基于训练集生成，无时间泄漏风险（数据为独立同分布）",
+    "n_folds": 5
+  },
+  "lgb_params": {
+    "final_params": {
+      "boosting_type": "gbdt",
+      "objective": "binary",
+      "metric": "auc",
+      "num_leaves": 31,
+      "learning_rate": 0.1,
+      "n_estimators": 100
+    },
+    "tuning_order": [
+      "num_leaves",
+      "learning_rate",
+      "n_estimators",
+      "subsample",
+      "colsample_bytree"
+    ],
+    "most_sensitive_params": [
+      "num_leaves",
+      "learning_rate",
+      "n_estimators"
+    ]
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "比率特征构造",
+      "description": "创建收入/信贷、年收入占比、人均收入等比率特征，代替原始绝对值",
+      "gain": "显著提升模型区分能力，通常AUC提升0.01~0.02",
+      "essence": "标准化和归一化，消除量纲影响，反映经济关系"
+    },
+    {
+      "trick": "信贷状态子集聚合",
+      "description": "在bureau表中对Active和Closed信贷分别做聚合，在previous_application中对Approved和Refused分别做聚合",
+      "gain": "特征数翻倍，捕捉不同状态下的行为差异，AUC提升约0.005~0.01",
+      "essence": "分组统计挖掘条件分布，细化信贷行为模式"
+    },
+    {
+      "trick": "独热编码保留缺失类别",
+      "description": "pd.get_dummies中设置dummy_na=True，为缺失值单独生成一列",
+      "gain": "保留缺失信息，避免信息损失",
+      "essence": "将缺失作为独立类别，树模型可据此分裂"
+    },
+    {
+      "trick": "异常值处理（DAYS_EMPLOYED）",
+      "description": "将DAYS_EMPLOYED中的异常值365243替换为NaN",
+      "gain": "避免异常值扭曲统计量，提升鲁棒性",
+      "essence": "识别数据中编码的特殊占位符并合理处理"
+    },
+    {
+      "trick": "模块化函数设计",
+      "description": "每个数据表一个独立函数，代码复用且易于维护",
+      "gain": "减少重复代码，提高开发效率",
+      "essence": "工程化思想，便于扩展和调优"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "特征过多导致过拟合",
+      "why": "从多个数据表做了大量聚合（min/max/mean/var/sum等），特征维度膨胀，且存在相关性",
+      "how_to_avoid": "使用特征选择（如重要性筛选、方差过滤、互信息）或增加正则化参数（num_leaves, min_data_in_leaf）"
+    },
+    {
+      "what": "独热编码后产生大量稀疏特征",
+      "why": "部分类别变量取值多（如OCCUPATION_TYPE），独热后列数激增",
+      "how_to_avoid": "对低频类别进行合并，或使用目标编码/计数编码等降维方法"
+    },
+    {
+      "what": "未处理时序泄露",
+      "why": "本数据中所有样本为独立申请，无时间序列；但如果有时间特征，简单分组聚合可能导致未来信息泄露",
+      "how_to_avoid": "按时间划分训练/验证集，或在聚合时使用历史窗口"
+    },
+    {
+      "what": "缺失值处理单一",
+      "why": "仅对DAYS_EMPLOYED中的365243进行处理，其他缺失值直接输入模型（LightGBM可处理NaN，但可能不是最优）",
+      "how_to_avoid": "根据业务意义选择填充策略（中位数、-999等）或增加缺失指示列"
+    }
+  ],
+  "applicable_when": [
+    "多数据表（主表+子表）的金融风控场景，如信贷违约预测、客户评分",
+    "表格数据中包含大量客户ID，需要聚合历史行为",
+    "目标变量为二分类且有明显业务含义（如违约/正常）",
+    "可用LightGBM等梯度提升树模型，且特征工程需快速迭代"
+  ],
+  "not_applicable_when": [
+    "单表数据或无需跨表聚合的场景",
+    "小样本数据（<10k），聚合会加剧过拟合",
+    "时间序列强依赖的预测（需要严格时序切割）",
+    "深度神经网络或需要原始时序特征的场景（如LSTM）"
+  ]
+}

@@ -1,0 +1,107 @@
+{
+  "competition": "home-credit-credit-risk-model-stability",
+  "kernel_ref": "votingclassifier-home-credit",
+  "scenario_tag": "信贷风险模型稳定性评估，多表时序数据，使用Polars高效聚合特征",
+  "data_characteristics": {
+    "data_type": "多表",
+    "sample_size": "大（多个parquet文件，训练集含base、static、depth_1/2等多张表）",
+    "imbalance_ratio": "未知（原比赛通常存在不平衡）",
+    "feature_count": "较多（经过聚合和筛选后仍保留大量特征）"
+  },
+  "feature_strategies": [
+    {
+      "name": "日期偏移特征",
+      "logic": "对日期列减去date_decision，转换为天数差，再删除原始日期列",
+      "why_it_works": "将相对时间信息标准化，消除绝对日期影响，便于模型捕捉时间间隔效应",
+      "importance": "high",
+      "code_snippet": "df = df.with_columns(pl.col(col) - pl.col(\"date_decision\"))\ndf = df.with_columns(pl.col(col).dt.total_days())"
+    },
+    {
+      "name": "类型后缀分组聚合（max）",
+      "logic": "按case_id分组，对不同后缀（P/A数值、D日期、M字符、T/L其他、num_group计数）分别取max聚合",
+      "why_it_works": "深度表每条case_id有多行，max可捕获该case在各子表中的最大值，反映极端信用行为",
+      "importance": "high",
+      "code_snippet": "def num_expr(df):\n    cols = [col for col in df.columns if col[-1] in (\"P\", \"A\")]\n    expr_max = [pl.max(col).alias(f\"max_{col}\") for col in cols]\n    return expr_max"
+    },
+    {
+      "name": "低基数/高基数字符串过滤",
+      "logic": "删除唯一值数量为1或大于200的字符串列",
+      "why_it_works": "唯一值过少无信息，过多易过拟合且内存大，保留中等基数的类别特征",
+      "importance": "medium",
+      "code_snippet": "if (freq == 1) | (freq > 200):\n    df = df.drop(col)"
+    },
+    {
+      "name": "基础时间特征",
+      "logic": "从date_decision提取月份和星期",
+      "why_it_works": "捕捉季节性、星期效应等周期性行为模式",
+      "importance": "medium",
+      "code_snippet": "month_decision = pl.col(\"date_decision\").dt.month(),\nweekday_decision = pl.col(\"date_decision\").dt.weekday()"
+    },
+    {
+      "name": "内存压缩（reduce_mem_usage）",
+      "logic": "根据数值范围将int/float转为更小精度类型（如int8, float16）",
+      "why_it_works": "减少内存占用，防止OOM，尤其在大数据量时提升训练速度",
+      "importance": "medium",
+      "code_snippet": "if c_min > np.iinfo(np.int8).min and c_max < np.iinfo(np.int8).max:\n    df[col] = df[col].astype(np.int8)"
+    }
+  ],
+  "cv_strategy": {
+    "method": "未知（代码截断，未展示CV部分）",
+    "split_logic": "未知",
+    "leakage_prevention": "未知",
+    "n_folds": 5
+  },
+  "lgb_params": {
+    "final_params": {},
+    "tuning_order": [],
+    "most_sensitive_params": []
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [],
+    "method": "VotingClassifier（根据notebook标题推测，但未看到具体实现）",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "Polars高效读取与聚合",
+      "description": "使用Polars代替Pandas读取parquet，group_by聚合采用lazy/向量化操作，避免内存溢出",
+      "gain": "显著降低内存和运算时间",
+      "essence": "利用列式存储和并行计算优化大数据处理"
+    },
+    {
+      "trick": "多表分批读取与垂直合并",
+      "description": "使用glob匹配多个parquet文件，分批读取后通过pl.concat垂直合并，并用unique去重",
+      "gain": "支持增量加载，避免一次读入所有文件",
+      "essence": "分治策略处理多文件数据"
+    },
+    {
+      "trick": "深度表特征聚合减少维度",
+      "description": "对depth_1和depth_2表按case_id聚合（取max），将多行缩减为单行，保留关键信息",
+      "gain": "大幅降低特征数量，避免维度爆炸",
+      "essence": "聚集粗粒度统计量替代原始细粒度序列"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "GPU模式随机性导致结果不可复现",
+      "why": "Notebook说明输出随机，可能因GPU非确定性计算",
+      "how_to_avoid": "设置随机种子或切换到CPU模式以保证稳定输出"
+    },
+    {
+      "what": "CPU模式下可能超时",
+      "why": "数据处理量大，CPU模式运算慢",
+      "how_to_avoid": "优化特征数量或使用更高效的聚合/数据类型"
+    }
+  ],
+  "applicable_when": [
+    "信贷风控场景，数据为多表关系型结构",
+    "大规模数据需要高效内存管理和并行处理",
+    "特征工程需要按case_id聚合多行记录"
+  ],
+  "not_applicable_when": [
+    "数据量较小且单表时，使用Polars可能增加复杂度",
+    "不需要聚合深度表的序列特征时",
+    "对模型可解释性要求极高时（大量max聚合可能丢失分布信息）"
+  ]
+}

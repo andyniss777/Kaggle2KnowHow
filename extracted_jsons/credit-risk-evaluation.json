@@ -1,0 +1,89 @@
+{
+  "competition": "new_kaggle",
+  "kernel_ref": "credit-risk-evaluation",
+  "scenario_tag": "个人信贷违约二分类（好/坏风险）",
+  "data_characteristics": {
+    "data_type": "单表",
+    "sample_size": "小（1000条）",
+    "imbalance_ratio": "正样本（好风险）约700，负样本（坏风险）约300",
+    "feature_count": "原始9个特征（Age, Sex, Job, Housing, Saving accounts, Checking account, Credit amount, Duration, Purpose）+ 目标Risk",
+    "target_type": "分类（二分类）"
+  },
+  "feature_strategies": [
+    {
+      "name": "Age_cat",
+      "logic": "将连续特征Age按区间[18,25,35,60,120]划分为'Student','Young','Adult','Senior'",
+      "why_it_works": "年龄与信用风险相关，分箱后能捕捉不同生命阶段的违约模式",
+      "importance": "high",
+      "code_snippet": "df['Age_cat'] = pd.cut(df.Age, bins=[18,25,35,60,120], labels=['Student','Young','Adult','Senior'])"
+    }
+  ],
+  "cv_strategy": {
+    "method": "未明确指定，但引入了KFold和GridSearchCV",
+    "split_logic": "未给出具体切分比例，常见做法为70/30或80/20",
+    "leakage_prevention": "未提及防穿越措施，但数据集为静态历史数据",
+    "n_folds": 5
+  },
+  "lgb_params": {
+    "final_params": {},
+    "tuning_order": [],
+    "most_sensitive_params": []
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [
+      "RandomForestClassifier",
+      "LogisticRegression",
+      "DecisionTreeClassifier",
+      "KNeighborsClassifier",
+      "LinearDiscriminantAnalysis",
+      "GaussianNB",
+      "SVC",
+      "XGBClassifier",
+      "LGBMClassifier"
+    ],
+    "method": "未使用集成（仅单独比较各模型性能）",
+    "key_insight": "通过对比多个基线模型选择最优算法"
+  },
+  "key_tricks": [
+    {
+      "trick": "年龄分箱",
+      "description": "将连续年龄变量按业务含义划分为学生、青年、成人、老年四个类别",
+      "gain": "提高模型对年龄非线性关系的拟合能力",
+      "essence": "特征离散化增强鲁棒性"
+    },
+    {
+      "trick": "多模型对比评估",
+      "description": "使用多种分类器（RF, LR, DT, KNN, LDA, NB, SVM, XGB, LGBM）进行基准测试",
+      "gain": "快速选出最适合当前小样本数据的模型",
+      "essence": "模型选择策略"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "缺失值未处理",
+      "why": "Notebook中仅查看缺失值（Saving accounts和Checking account有缺失），但未填充或删除",
+      "how_to_avoid": "对缺失值进行均值/中位数填充（数值型）或众数填充（类别型），或使用模型处理"
+    },
+    {
+      "what": "样本量过小",
+      "why": "仅1000条样本，容易过拟合，模型泛化能力不足",
+      "how_to_avoid": "使用交叉验证、正则化、简单模型或数据增强（如SMOTE）"
+    },
+    {
+      "what": "类别不平衡",
+      "why": "好风险样本远多于坏风险（约7:3），模型可能偏向多数类",
+      "how_to_avoid": "使用上采样/下采样、调整类别权重、选择合适评估指标（如F1、AUC）"
+    }
+  ],
+  "applicable_when": [
+    "信贷风控二分类建模",
+    "小样本结构化数据分类任务",
+    "需要快速对比多种机器学习模型基准性能"
+  ],
+  "not_applicable_when": [
+    "大规模数据（需分布式处理）",
+    "深度学习场景",
+    "包含时序依赖或序列特征的数据"
+  ]
+}

@@ -1,0 +1,93 @@
+{
+  "competition": "porto-seguro-safe-driver-prediction",
+  "kernel_ref": "bayesian-optimization-of-xgboost-parameters",
+  "scenario_tag": "二分类保险风险预测，使用贝叶斯优化调参XGBoost，类别特征独热编码，评估指标为AUC/Gini",
+  "data_characteristics": {
+    "data_type": "单表",
+    "sample_size": "中（原始训练集约60万行，笔记本仅用25%即约15万行）",
+    "imbalance_ratio": "正样本约3.6%，负样本约96.4%",
+    "feature_count": "原始特征约57个（含类别特征），独热编码后约200+"
+  },
+  "feature_strategies": [
+    {
+      "name": "类别特征独热编码",
+      "logic": "找出以'_cat'结尾的特征列，对训练+测试合并数据做pd.get_dummies，然后将原列删除",
+      "why_it_works": "XGBoost原生处理类别特征能力有限，独热编码将无序类别转化为数值，使树模型能够捕捉类别间的分离性",
+      "importance": "high",
+      "code_snippet": "for col in col_to_dummify:\n    dummy = pd.get_dummies(train_test[col].astype('category'))\n    columns = dummy.columns.astype(str).tolist()\n    columns = [col + '_' + w for w in columns]\n    dummy.columns = columns\n    train_test = pd.concat((train_test, dummy), axis=1)\ntrain_test.drop(col_to_dummify, axis=1, inplace=True)"
+    }
+  ],
+  "cv_strategy": {
+    "method": "StratifiedShuffleSplit + 5折交叉验证（xgb.cv）",
+    "split_logic": "先对整个训练集做分层抽取保留25%数据（保证类别比例），然后用这25%数据做5折分层交叉验证（xgb.cv内nfold=5, stratified=True）",
+    "leakage_prevention": "独热编码在训练+测试合并数据上拟合MinMaxScaler，不涉及目标变量；交叉验证在xgb.cv内部完成，无数据泄露",
+    "n_folds": 5
+  },
+  "lgb_params": {
+    "final_params": {},
+    "tuning_order": [],
+    "most_sensitive_params": []
+  },
+  "xgb_params": {
+    "final_params": "未给出最优参数，仅搜索范围：max_depth(整数), gamma, min_child_weight, max_delta_step(整数), subsample(限制[0,1]), colsample_bytree(限制[0,1])",
+    "base_params": {
+      "booster": "gbtree",
+      "eta": 0.1,
+      "objective": "binary:logistic",
+      "nthread": 4,
+      "silent": true,
+      "eval_metric": "auc",
+      "seed": 1001
+    },
+    "tuning_method": "贝叶斯优化（BayesianOptimization）搜索6个超参数，最大化gini = 2*AUC - 1",
+    "early_stopping": "num_boost_round=20000, early_stopping_rounds=100"
+  },
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "使用贝叶斯优化代替网格搜索调参",
+      "description": "导入BayesianOptimization库，定义目标函数XGB_CV返回gini分数，指定参数范围，调用optimize方法迭代搜索",
+      "gain": "显著减少调参时间，比网格搜索更快找到较优参数组合",
+      "essence": "基于高斯过程的概率代理模型，在少量评估下找到全局最优"
+    },
+    {
+      "trick": "分层抽样只用25%数据训练",
+      "description": "使用StratifiedShuffleSplit抽取25%训练数据（保持正负样本比例），减少计算量使笔记本能在Kaggle上运行完成",
+      "gain": "计算速度提升约4倍，但性能可能略有下降",
+      "essence": "在资源受限环境下通过子采样进行参数搜索，生产环境建议使用全量数据"
+    },
+    {
+      "trick": "捕捉xgb.cv输出并记录日志",
+      "description": "定义全局log_file记录每次参数搜索的详细输出，包括训练/验证AUC及差分，用于排查过拟合",
+      "gain": "便于追溯每次实验的细节，诊断参数是否过拟合",
+      "essence": "实验管理的基本手段"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "Kaggle环境中cStringIO不可用，导致捕获输出的方法失效",
+      "why": "Python版本或环境限制，cStringIO在Kaggle中不存在",
+      "how_to_avoid": "注释掉相关capture代码，改为直接使用xgb.cv的输出变量获取分数"
+    },
+    {
+      "what": "类别特征独热编码后特征维度急剧增加，可能导致内存溢出",
+      "why": "若类别基数高，独热编码会产生大量稀疏特征",
+      "how_to_avoid": "可考虑使用目标编码或均值编码减少维度，或仅在叶子节点较多的树模型中谨慎使用"
+    }
+  ],
+  "applicable_when": [
+    "目标为二分类，且特征包含较多低基数类别特征",
+    "计算资源有限，需要快速调参",
+    "主要使用XGBoost模型，不涉及集成",
+    "评价指标为AUC或Gini"
+  ],
+  "not_applicable_when": [
+    "特征均为数值型且无类别特征（类别编码步骤可省略但其他思路仍适用）",
+    "要求极致精度且计算资源充足（不应子采样，应使用全量数据）",
+    "需要同时调优多种模型的集成"
+  ]
+}

@@ -1,0 +1,131 @@
+{
+  "competition": "new_kaggle",
+  "kernel_ref": "pg-s5e11-xgb-cv-0-92818-pb-0-92923",
+  "scenario_tag": "个人信贷违约二分类（Playground Series S5E11）",
+  "data_characteristics": {
+    "data_type": "单表",
+    "sample_size": "中（约2万训练+测试+原始数据）",
+    "imbalance_ratio": "未明确说明，但从目标'lona_paid_back'看可能是中等失衡",
+    "feature_count": "原始特征约11个（5个数值+6个类别），通过特征工程扩展至数百个",
+    "target_type": "分类（二分类）"
+  },
+  "feature_strategies": [
+    {
+      "name": "数值分箱 (binning)",
+      "logic": "对每个数值特征（annual_income等）使用pd.qcut分成5等份，标签编码，并基于训练集的分位点对测试集应用相同的bin边界。",
+      "why_it_works": "捕捉数值的非线性分布，增强模型对区间模式的识别能力，同时减少异常值影响。",
+      "importance": "medium",
+      "code_snippet": "for c in NUMS:\n    for q in [5]:\n        train_bins, bins = pd.qcut(train[c], q=q, labels=False, retbins=True, duplicates='drop')\n        bin_features_train[f'{c}_bin{q}'] = train_bins\n        bin_features_test[f'{c}_bin{q}'] = pd.cut(test[c], bins=bins, labels=False, include_lowest=True)"
+    },
+    {
+      "name": "风险评分组合特征 (default_risk)",
+      "logic": "使用debt_to_income_ratio * 0.40 + (850 - credit_score)/850 * 0.35 + interest_rate/100 * 0.25 构造线性加权评分。",
+      "why_it_works": "模拟信用评分卡逻辑，综合负债、信用分、利率三个核心因子，直接表达违约风险，提升模型对风险层次的识别。",
+      "importance": "high",
+      "code_snippet": "train['default_risk'] = (train['debt_to_income_ratio'] * 0.40 + (850 - train['credit_score']) / 850 * 0.35 + train['interest_rate'] / 100 * 0.25)"
+    },
+    {
+      "name": "数字位提取 (digit extraction)",
+      "logic": "对数值型特征（如annual_income、loan_amount、interest_rate、debt_to_income_ratio）分别乘以10^k取模10，提取不同小数/整数位的数字，并转换为int8类型。",
+      "why_it_works": "挖掘数值的精确数字模式，例如收入低位数字可能与消费习惯相关，利率小数位可能隐含定价策略。",
+      "importance": "medium",
+      "code_snippet": "for c in ['annual_income', 'loan_amount']:\n    for k in range(-4, 2):\n        n = f'{c}_d{k}'\n        train[n] = ((train[c] * 10**k) % 10).fillna(-1).astype('int8')"
+    },
+    {
+      "name": "类别特征数值化 (factorize)",
+      "logic": "将所有类别特征（包括原始类别和构造特征）通过pd.factorize转为整数编码，确保训练、测试、原始数据共用一个编码映射。",
+      "why_it_works": "为后续交叉组合和类别特征处理提供统一的数值标识，避免数据泄漏，同时减少内存。",
+      "importance": "low (基础操作)",
+      "code_snippet": "combined = pd.concat([train[c], test[c], orig[c]])\ncombined, _ = combined.factorize()\ntrain[c] = combined[:len(train)]\ntest[c] = combined[len(train):len(train)+len(test)]"
+    },
+    {
+      "name": "特征交叉组合 (pairwise interaction)",
+      "logic": "对数值和类别特征进行两两组合（columns中选2），将组合后的字符串因子化。还额外交互了数字位特征与就业状态、负债比等，以及三段式组合（annual_income + gender + marital_status）。",
+      "why_it_works": "捕捉特征间的交互效应，例如收入和性别交叉可能揭示不同群体的违约模式，提升模型对复杂关系的拟合能力。",
+      "importance": "high",
+      "code_snippet": "for cols in combinations(columns, 2):\n    name = '-'.join(cols)\n    train[name] = train[cols[0]].astype(str) + '_' + train[cols[1]].astype(str)\n    ..."
+    },
+    {
+      "name": "原始数据聚合目标编码 (TE_ORIG)",
+      "logic": "使用独立原始数据集（orig）对每个类别和数值特征分组统计目标均值，作为新特征加入训练/测试集，缺失值用全局均值填充。",
+      "why_it_works": "利用外部数据集计算稳健的目标编码，减少过拟合风险，同时提供类别特征的统计信息，提升模型对类别内违约率梯度的学习。",
+      "importance": "high",
+      "code_snippet": "tmp = orig.groupby(c)[TARGET].mean()\n... train = train.merge(tmp, on=c, how='left')"
+    }
+  ],
+  "cv_strategy": {
+    "method": "StratifiedKFold",
+    "split_logic": "分层K折交叉验证，保持每折目标分布与整体一致",
+    "leakage_prevention": "所有特征工程（分箱、编码、因子化等）均基于训练集拟合，测试集仅应用相同变换，避免数据泄漏。目标编码使用外部原始数据集计算统计量，与训练集独立。",
+    "n_folds": 5
+  },
+  "lgb_params": {
+    "final_params": {},
+    "tuning_order": [],
+    "most_sensitive_params": []
+  },
+  "xgb_params": {
+    "final_params": {
+      "booster": "gbtree",
+      "objective": "binary:logistic",
+      "eval_metric": "auc",
+      "random_state": 42
+    },
+    "tuning_order": [],
+    "most_sensitive_params": []
+  },
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "多重特征交叉 + 目标编码",
+      "description": "先进行大量二元/三元交叉组合（包括数字位与类别特征），再对交叉特征使用外部数据的目标编码，同时加入风险评分综合特征。",
+      "gain": "显著提升AUC（约0.92818 CV + 0.92923 PB）",
+      "essence": "通过组合爆炸创造丰富的高阶特征，再配合外部统计编码减少过拟合，相当于在特征空间做了一次非线性映射。"
+    },
+    {
+      "trick": "数字位分解 + 分箱",
+      "description": "对数值特征进行分箱和数字位提取，补充了原始数值的局部模式。",
+      "gain": "中等提升",
+      "essence": "将连续值离散化并捕获数字精度信息，增强模型对细节的敏感性。"
+    },
+    {
+      "trick": "外部原始数据集用于目标编码",
+      "description": "使用单独提供的原始数据集（loan_dataset_20000）计算目标均值，而非使用训练集本身，以避免目标编码过拟合。",
+      "gain": "防止编码泄露，提升泛化能力",
+      "essence": "利用独立同分布外部数据提供稳定的统计先验，比KFold内部编码更稳健。"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "特征维度过高（组合爆炸）",
+      "why": "交叉组合生成大量特征，容易导致过拟合和训练时间过长，且部分组合可能无意义。",
+      "how_to_avoid": "对交叉特征进行筛选（如只保留与原标签相关度高的组合），或使用特征重要性剪枝。"
+    },
+    {
+      "what": "目标编码依赖外部数据分布一致性",
+      "why": "如果外部原始数据与训练/测试数据分布不一致，编码后的特征反而引入噪声。",
+      "how_to_avoid": "检查外部数据的统计分布是否匹配，必要时使用交叉验证内部编码替代。"
+    },
+    {
+      "what": "分箱边界对测试集的敏感性",
+      "why": "测试集中某些特征值可能落在训练集分箱范围之外，导致pd.cut返回NaN或错误标签。",
+      "how_to_avoid": "使用include_lowest参数并处理异常值（如代码中捕获取值）。"
+    }
+  ],
+  "applicable_when": [
+    "个人信贷/金融风控二分类问题",
+    "特征类型包含数值和类别，且类别基数适中",
+    "有外部独立数据集可用于目标编码或统计特征",
+    "允许进行高维特征工程且计算资源充足"
+  ],
+  "not_applicable_when": [
+    "数据量极小（小样本高维特征易过拟合）",
+    "类别基数极大（如用户ID）导致交叉组合过于稀疏",
+    "特征间没有明显交互效应或业务上难以解释组合特征",
+    "需要快速部署，特征工程计算时间受限"
+  ]
+}

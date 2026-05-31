@@ -1,0 +1,151 @@
+{
+  "competition": "new_kaggle",
+  "kernel_ref": "s5e11-loan-payback-xgb-lgbm-ann",
+  "scenario_tag": "个人信贷违约二分类",
+  "data_characteristics": {
+    "data_type": "单表",
+    "sample_size": "中",
+    "imbalance_ratio": "未明确，可能平衡或轻微不平衡",
+    "feature_count": "中等（原始约20+列，经特征工程后约50+列）",
+    "target_type": "分类"
+  },
+  "feature_strategies": [
+    {
+      "name": "grade_subgrade分解",
+      "logic": "将'grade_subgrade'字符串按第一个字符拆为grade（如A、B），后续数字转为整数subgrade",
+      "why_it_works": "保留字母等级和数字子等级信息，避免One-Hot高维稀疏，同时保留有序关系",
+      "importance": "high",
+      "code_snippet": "df_['subgrade'] = df_['grade_subgrade'].str[1:].astype(int)\ndf_['grade'] = df_['grade_subgrade'].str[0]"
+    },
+    {
+      "name": "频率编码（Frequency Encoding）",
+      "logic": "对cols中所有列（分类和数值）统计训练集每个值的频数，映射到训练和测试集；测试集未见类别用均值填充",
+      "why_it_works": "捕捉类别出现频率信息，尤其对高频类别有预测性；避免One-Hot在高基数类别上的维度爆炸",
+      "importance": "medium",
+      "code_snippet": "freq = df[col].value_counts()\ndf[f'{col}_freq'] = df[col].map(freq)\ndf_test[f'{col}_freq'] = df_test[col].map(freq).fillna(freq.mean())"
+    },
+    {
+      "name": "分箱特征（Quantile Binning）",
+      "logic": "对数值列按分位数分箱（q=5,10,15），生成离散标签；测试集用训练集的边界切分",
+      "why_it_works": "将连续特征离散化，引入非线性；不同分位数的粒度捕捉不同尺度的模式",
+      "importance": "medium",
+      "code_snippet": "t_bins, edges = pd.qcut(df[col], q=q, labels=False, retbins=True, duplicates='drop')\ndf[f'{col}_bin{q}'] = t_bins\ndf_test[f'{col}_bin{q}'] = pd.cut(df_test[col], bins=edges, labels=False, include_lowest=True)"
+    },
+    {
+      "name": "目标编码（Target Encoding）",
+      "logic": "用K折交叉验证计算每个类别目标均值（K=10），避免数据泄漏；测试集用全局均值映射",
+      "why_it_works": "将类别特征转化为目标的后验概率，增强模型对类别与标签关系的捕捉；K折防止过拟合",
+      "importance": "high",
+      "code_snippet": "kf = KFold(n_splits=10, shuffle=True, random_state=42)\nfor tr_idx, val_idx in kf.split(train):\n    fold_map = train.iloc[tr_idx].groupby(col)[target].mean()\n    oof[val_idx] = train[col].iloc[val_idx].map(fold_map).fillna(target_global)\ndf[f'mean_{col}'] = oof\ndf_test[f'mean_{col}'] = df_test[col].map(global_map).fillna(target_global)"
+    }
+  ],
+  "cv_strategy": {
+    "method": "Stratified K-Fold交叉验证 + LightGBM原生cv",
+    "split_logic": "10折分层抽样（保持目标分布），用于目标编码的K-Fold（10折）和LightGBM的cv（10折）",
+    "leakage_prevention": "目标编码采用独立K折内计算，测试集用全局统计；分箱用训练集边界面无测试集信息",
+    "n_folds": 10
+  },
+  "lgb_params": {
+    "final_params": {
+      "objective": "binary",
+      "metric": "auc",
+      "boosting_type": "gbdt",
+      "learning_rate": 0.03,
+      "num_leaves": 80,
+      "max_depth": 6,
+      "min_child_samples": 20,
+      "colsample_bytree": 0.8,
+      "subsample": 0.8,
+      "subsample_freq": 2,
+      "feature_fraction": 0.85,
+      "bagging_fraction": 0.9,
+      "reg_alpha": 0.2,
+      "reg_lambda": 0.4,
+      "min_split_gain": 0.01,
+      "min_data_in_leaf": 40,
+      "n_jobs": -1,
+      "device": "gpu",
+      "verbose": -1,
+      "random_state": 42,
+      "n_estimators": "best_round + 100，由cv早停确定"
+    },
+    "tuning_order": [
+      "学习率与早停轮数",
+      "树结构（num_leaves, max_depth, min_data_in_leaf）",
+      "采样参数（feature_fraction, subsample）",
+      "正则化参数（reg_alpha, reg_lambda, min_split_gain）"
+    ],
+    "most_sensitive_params": [
+      "num_leaves",
+      "learning_rate",
+      "reg_alpha/reg_lambda",
+      "min_data_in_leaf"
+    ]
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [],
+    "method": "无集成，仅使用单模型LightGBM",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "K折目标编码 + 全局均值填充",
+      "description": "对每个类别特征，使用K折（10折）独立计算训练集目标均值，避免数据泄漏；测试集映射全局均值并填充未见类别",
+      "gain": "有效减少过拟合，提升泛化能力",
+      "essence": "将类别特征转化为目标信息的平滑编码，同时保持交叉验证的诚实性"
+    },
+    {
+      "trick": "多粒度分箱（5/10/15分位）",
+      "description": "对数值特征进行3种不同粒度的分位数分箱，生成离散特征输入模型",
+      "gain": "提供不同尺度的非线性表达，丰富特征空间",
+      "essence": "分箱对比原值能抵抗异常值，分位数量化后与目标关系更稳定"
+    },
+    {
+      "trick": "频率编码 + 均值处理未见类别",
+      "description": "计算每个值的出现频次作为新特征，测试集未见类别用总体均值填充",
+      "gain": "捕捉高频类别的重要性，同时避免缺失值",
+      "essence": "频率反映类别流行度，通常与目标有关联（如高频借款等级风险更低）"
+    },
+    {
+      "trick": "LightGBM cv 早停确定最佳迭代数 + 额外100轮",
+      "description": "先使用cv（10折）训练最大20000轮，早停100轮得到最佳轮数，最终训练时多加100轮",
+      "gain": "避免手动设定迭代次数；多加100轮利用更多训练数据可能提升效果（但需警惕过拟合）",
+      "essence": "利用验证集自动找到最佳停止点，节省调参时间"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "目标编码中K折与最终模型CV参数不一致",
+      "why": "目标编码使用10折，LightGBM的cv也使用10折，但目标编码的K折随机种子固定（42），而LightGBM cv种子也是42，可能造成双重泄漏",
+      "how_to_avoid": "确保目标编码的K折与模型验证的K折使用不同随机种子或不同分割"
+    },
+    {
+      "what": "移除过多特征（如education_level, interest_rate等）",
+      "why": "这些特征可能具有强预测能力，简单移除可能损失信息；需基于特征重要性或业务理解谨慎删除",
+      "how_to_avoid": "使用特征重要性或SHAP值辅助删除，或保留并让模型自动处理"
+    },
+    {
+      "what": "分箱时qcut对常数列或唯一值少的列可能失败",
+      "why": "qcut要求足够多的不同值才能分箱，否则报错；代码用try-except填充0，但可能丢失信息",
+      "how_to_avoid": "检查唯一值数量，对于少值列直接使用原始值或跳过分箱"
+    },
+    {
+      "what": "测试集填充频率/目标均值可能不准确",
+      "why": "当测试集分布与训练集差异大时，用全局均值可能产生偏差",
+      "how_to_avoid": "使用外部知识或领域适应方法，或添加正则化参数（如平滑）"
+    }
+  ],
+  "applicable_when": [
+    "二分类任务（尤其是信贷违约、点击率等）",
+    "包含高基数类别特征（如等级、地区）",
+    "样本量中等以上（>1万），支持K折交叉验证",
+    "数值特征分布不均匀，需要分箱处理"
+  ],
+  "not_applicable_when": [
+    "样本量极小（<1000），K折目标编码不稳定",
+    "特征全是数值且线性关系强，无需类别编码",
+    "目标标签严重不平衡，需特殊处理（如加权、过采样）",
+    "计算资源有限（GPU不可用）"
+  ]
+}

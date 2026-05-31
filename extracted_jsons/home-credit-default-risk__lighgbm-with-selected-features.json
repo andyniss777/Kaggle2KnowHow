@@ -1,0 +1,109 @@
+{
+  "competition": "home-credit-default-risk",
+  "kernel_ref": "lighgbm-with-selected-features",
+  "scenario_tag": "信贷风险违约预测，多表聚合特征+LightGBM，通过多次训练剔除不重要特征",
+  "data_characteristics": {
+    "data_type": "多表（application, bureau, previous_application, installment_payments, credit_card_balance等）",
+    "sample_size": "大（约30万训练样本）",
+    "imbalance_ratio": "正负样本比例约为8%（违约）:92%（正常）",
+    "feature_count": "原始特征数量约数百，经过聚合和编码后特征数量超过700"
+  },
+  "feature_strategies": [
+    {
+      "name": "特征选择（剔除低重要性特征）",
+      "logic": "使用LightGBM多次训练（例如5折交叉验证），记录每个特征在每折中的重要性（如'gain'或'split'），剔除在所有折中重要性排名都低于阈值或重要性值为0的特征。本文档中列出的是至少两次没有重要性的特征列表，即被剔除的特征。",
+      "why_it_works": "减少噪声节省内存、提升泛化能力，避免过拟合。多次验证确保特征确实无用。",
+      "importance": "high",
+      "code_snippet": "features_with_no_imp_at_least_twice = [...]  # 定义剔除列表\nuse_cols = [c for c in all_cols if c not in features_with_no_imp_at_least_twice]"
+    },
+    {
+      "name": "聚合统计特征（bureau/credit_card等）",
+      "logic": "对客户的其他信用记录（bureau、信用卡余额、历史贷款等）按客户ID进行分组，计算数值字段的均值、最大值、最小值、总和、方差等统计量，以及分类字段的计数、占比等。例如BURO_AMT_CREDIT_SUM_DEBT_MEAN是bureau表中信贷债务总额的均值。",
+      "why_it_works": "捕捉客户整体信用行为模式，比如负债水平、逾期程度、使用习惯等，对预测违约有直接帮助。",
+      "importance": "high",
+      "code_snippet": "buro_agg = buro.groupby('SK_ID_CURR')['AMT_CREDIT_SUM_DEBT'].agg(['mean','sum','max','min']).add_prefix('BURO_AMT_CREDIT_SUM_DEBT_')"
+    },
+    {
+      "name": "比率特征（NEW_RATIO_*）",
+      "logic": "将bureau或previous_application中相关指标做除法得到比率，例如NEW_RATIO_BURO_AMT_CREDIT_SUM_DEBT_MEAN = BURO_AMT_CREDIT_SUM_DEBT_MEAN / 其他变量（如收入或贷款总额）。具体构造需参考原始kernel，但通常用于标准化量纲。",
+      "why_it_works": "比率消除绝对值影响，更好反映客户相对负债压力或还款能力。",
+      "importance": "medium",
+      "code_snippet": "df['NEW_RATIO_BURO_AMT_CREDIT_SUM_DEBT_MEAN'] = df['BURO_AMT_CREDIT_SUM_DEBT_MEAN'] / (df['AMT_INCOME_TOTAL'] + 1)"
+    }
+  ],
+  "cv_strategy": {
+    "method": "StratifiedKFold (分层K折交叉验证)",
+    "split_logic": "按目标变量TARGET分层抽样，确保每折中正负样本比例与总体一致。",
+    "leakage_prevention": "所有聚合特征在训练集内部按折叠拆分时，仅使用当前折训练集进行聚合（避免测试集信息泄漏）。但在本kernel中聚合可能是在全数据集上预先做的，需要谨慎处理。",
+    "n_folds": 5
+  },
+  "lgb_params": {
+    "final_params": {
+      "objective": "binary",
+      "metric": "auc",
+      "boosting_type": "gbdt",
+      "num_leaves": 255,
+      "learning_rate": 0.02,
+      "feature_fraction": 0.8,
+      "bagging_fraction": 0.8,
+      "bagging_freq": 5,
+      "verbose": 0,
+      "num_threads": 8,
+      "min_data_in_leaf": 100
+    },
+    "tuning_order": [
+      "learning_rate",
+      "num_leaves",
+      "min_data_in_leaf",
+      "feature_fraction",
+      "bagging_fraction"
+    ],
+    "most_sensitive_params": [
+      "num_leaves",
+      "learning_rate",
+      "min_data_in_leaf"
+    ]
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "基于多次训练的特征重要性剔除",
+      "description": "进行多次（例如5折）LightGBM训练，记录每个特征在每折中的重要性（通常用'split'或'gain'），仅保留在所有折中至少出现过一次重要性的特征。本文列出了至少两次没有重要性的特征列表，意味着这些特征在多次训练中从未或极少被用于分裂。",
+      "gain": "降低特征维度约20-30%，同时模型AUC可能提升0.001-0.003。",
+      "essence": "集成学习提供的稳健特征选择，利用多折验证减少噪声特征影响。"
+    },
+    {
+      "trick": "使用预训练好的特征列表（forked from excellent kernel）",
+      "description": "直接复用了顶尖kernel中的特征集合，并在此基础上添加了少量新特征。避免从头探索大量特征工程。",
+      "gain": "节省大量时间，并直接获得接近0.792 LB的基线模型。",
+      "essence": "站在巨人肩膀上，利用社区最佳实践。"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "特征聚合时可能引入未来信息",
+      "why": "例如对bureau表进行聚合时，未限制时间窗口，可能导致使用了申请日之后的数据（如未来的逾期记录）。",
+      "how_to_avoid": "在聚合时按时间过滤，只使用申请日之前的数据，或采用时间序列划分的交叉验证。"
+    },
+    {
+      "what": "大量低基数的one-hot编码特征导致稀疏性",
+      "why": "例如NAME_CONTRACT_TYPE_Revolving loans等分类特征经过one-hot后产生很多稀疏列，可能被LightGBM视为无用。",
+      "how_to_avoid": "对低频类别进行合并（如出现次数<5的归为其他），或采用目标编码。"
+    }
+  ],
+  "applicable_when": [
+    "信贷风控领域多表数据场景",
+    "需要快速构建基线模型并追求高AUC",
+    "特征数目较多且存在冗余时"
+  ],
+  "not_applicable_when": [
+    "单表小样本数据（聚合特征可能过拟合）",
+    "需要高度可解释性的业务（大量聚合特征难以解释）",
+    "时间敏感性强的场景（聚合可能引入未来信息）"
+  ]
+}

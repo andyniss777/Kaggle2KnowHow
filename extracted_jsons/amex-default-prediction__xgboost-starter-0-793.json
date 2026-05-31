@@ -1,0 +1,112 @@
+{
+  "competition": "amex-default-prediction",
+  "kernel_ref": "xgboost-starter-0-793",
+  "scenario_tag": "信用卡违约预测，基于客户历史交易时序数据，利用RAPIDS GPU进行高效聚合特征工程，训练XGBoost模型",
+  "data_characteristics": {
+    "data_type": "时序",
+    "sample_size": "大",
+    "imbalance_ratio": "正样本比例较低（约7%左右，典型信用卡违约场景）",
+    "feature_count": "原始特征数约188个（数值+类别），聚合后特征数翻倍"
+  },
+  "feature_strategies": [
+    {
+      "name": "数值特征聚合",
+      "logic": "按customer_ID分组，对数值型特征计算mean、std、min、max、last（最后一个时间点的值）",
+      "why_it_works": "客户行为统计特征（均值、标准差、极值）能捕捉消费习惯和波动性，last值代表最新状态，对预测当前违约概率有指示作用",
+      "importance": "high",
+      "code_snippet": "test_num_agg = df.groupby(\"customer_ID\")[num_features].agg(['mean', 'std', 'min', 'max', 'last'])\ntest_num_agg.columns = ['_'.join(x) for x in test_num_agg.columns]"
+    },
+    {
+      "name": "类别特征聚合",
+      "logic": "按customer_ID分组，对类别型特征计算count、last、nunique",
+      "why_it_works": "类别特征的计数和唯一值数量能反映客户行为的多样性，last值捕捉最新状态，count可能隐含活跃度",
+      "importance": "high",
+      "code_snippet": "test_cat_agg = df.groupby(\"customer_ID\")[cat_features].agg(['count', 'last', 'nunique'])\ntest_cat_agg.columns = ['_'.join(x) for x in test_cat_agg.columns]"
+    },
+    {
+      "name": "customer_ID编码与排序",
+      "logic": "将customer_ID字符串转为int64（取最后16字符hex转int），确保排序后last聚合正确",
+      "why_it_works": "确保时间顺序可用，避免随机排序导致last取值错误",
+      "importance": "medium",
+      "code_snippet": "df['customer_ID'] = df['customer_ID'].str[-16:].str.hex_to_int().astype('int64')\ndf = df.sort_values(['customer_ID','S_2']).reset_index(drop=True)"
+    },
+    {
+      "name": "缺失值填充",
+      "logic": "所有NaN统一填充为-127（适合int8类型）",
+      "why_it_works": "避免树模型直接处理NaN时分裂行为不稳定，-127作为特殊值可被模型识别为缺失模式",
+      "importance": "medium",
+      "code_snippet": "df = df.fillna(NAN_VALUE)"
+    }
+  ],
+  "cv_strategy": {
+    "method": "KFold（随机划分）",
+    "split_logic": "基于customer_ID聚合后的单行样本，使用sklearn.model_selection.KFold按5折随机划分，shuffle=True",
+    "leakage_prevention": "由于每个客户只有一行聚合后的特征，时间顺序已被消除，随机划分不会引入数据泄露",
+    "n_folds": 5
+  },
+  "lgb_params": null,
+  "xgb_params": {
+    "max_depth": 4,
+    "learning_rate": 0.05,
+    "subsample": 0.8,
+    "colsample_bytree": 0.6,
+    "eval_metric": "logloss",
+    "objective": "binary:logistic",
+    "tree_method": "gpu_hist",
+    "predictor": "gpu_predictor",
+    "random_state": 42
+  },
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "使用DeviceQuantileDMatrix减少GPU内存占用",
+      "description": "训练时采用xgb.DeviceQuantileDMatrix配合自定义DataIter分批次加载数据，避免一次性将全量数据加载到GPU显存，从而可以训练更多特征和样本",
+      "gain": "显著降低显存需求，支持大规模特征工程",
+      "essence": "分块加载+量化直方图，以时间换空间"
+    },
+    {
+      "trick": "利用RAPIDS cuDF在GPU上进行特征工程",
+      "description": "用cudf读取parquet、分组聚合等操作完全在GPU上执行，加速特征工程",
+      "gain": "大幅缩短数据处理时间（比CPU pandas快数倍）",
+      "essence": "GPU并行计算优化数据预处理瓶颈"
+    },
+    {
+      "trick": "自定义评估指标amex_metric_mod",
+      "description": "实现比赛官方评估指标（加权Gini系数和Top4%捕获率），用于交叉验证和早停，更贴近比赛排名",
+      "gain": "模型优化方向与最终排名一致",
+      "essence": "业务定制损失/评估"
+    },
+    {
+      "trick": "数值型特征填充特殊值-127",
+      "description": "用-127填充NaN，该值在int8范围内，不会改变原始数据分布，且模型能学习缺失信号",
+      "gain": "避免XGBoost对NaN的默认处理不确定性",
+      "essence": "将缺失模式转化为可学习的数值特征"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "聚合特征时未考虑时间顺序可能导致last取值错误",
+      "why": "原始数据按customer_ID和S_2排序后，最后一个记录才是真正的“最后时间点”，若未排序则last可能随机",
+      "how_to_avoid": "在分组聚合前先按customer_ID和S_2排序，或使用last()时确保顺序正确（本notebook已做排序处理）"
+    },
+    {
+      "what": "随机K折划分可能破坏时序依赖性（但聚合后已消除）",
+      "why": "如果保留原始时序，随机划分会导致未来信息泄露，但本notebook已将每个客户聚合成一行，时序信息已丢失，故无风险",
+      "how_to_avoid": "对于时序原始数据，应使用时间序列交叉验证或按时间划分"
+    }
+  ],
+  "applicable_when": [
+    "数据包含客户多次交易记录，且需要降维为每个客户单行特征",
+    "GPU资源充足，希望加速数据处理和模型训练",
+    "Credit scoring类分类问题，关注Top%召回和Gini系数"
+  ],
+  "not_applicable_when": [
+    "数据不具备可聚合的多行记录（例如仅有静态特征）",
+    "需要保留时间序列动态模式（如RNN、TFT）",
+    "GPU不可用或显存有限"
+  ]
+}

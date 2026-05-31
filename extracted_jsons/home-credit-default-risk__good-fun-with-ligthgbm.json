@@ -1,0 +1,136 @@
+{
+  "competition": "home-credit-default-risk",
+  "kernel_ref": "good-fun-with-ligthgbm",
+  "scenario_tag": "多表聚合信贷违约预测",
+  "data_characteristics": {
+    "data_type": "多表（7张表）聚合为单表",
+    "sample_size": "中（训练集约30万，测试集约5万）",
+    "imbalance_ratio": "正样本约8%，负样本约92%",
+    "feature_count": "原始特征约数百，聚合后特征数量增加（具体未统计）"
+  },
+  "feature_strategies": [
+    {
+      "name": "bureau_balance统计特征",
+      "logic": "对bureau_balance表进行独热编码（STATUS字段），按SK_ID_BUREAU分组计算均值，生成avg_buro_*特征，再与bureau表左连接后按SK_ID_CURR聚合平均",
+      "why_it_works": "捕捉历史信用状态分布，反映借款人过往信贷行为模式",
+      "importance": "high",
+      "code_snippet": "buro_bal = pd.concat([buro_bal, pd.get_dummies(buro_bal.STATUS, prefix='buro_bal_status')], axis=1).drop('STATUS', axis=1)\navg_buro_bal = buro_bal.groupby('SK_ID_BUREAU').mean()"
+    },
+    {
+      "name": "bureau统计特征",
+      "logic": "对bureau表的类别特征（CREDIT_ACTIVE, CREDIT_CURRENCY, CREDIT_TYPE）进行独热编码，与历史平均特征合并，然后按SK_ID_CURR分组求均值，生成平均特征",
+      "why_it_works": "汇总借款人在其他机构贷款的种类、活跃状态等宏观信息",
+      "importance": "high",
+      "code_snippet": "buro_credit_active_dum = pd.get_dummies(buro.CREDIT_ACTIVE, prefix='ca_')\nburo_full = buro_full.merge(right=avg_buro_bal.reset_index(), how='left', on='SK_ID_BUREAU')\navg_buro = buro_full.groupby('SK_ID_CURR').mean()"
+    },
+    {
+      "name": "previous_application统计特征",
+      "logic": "对所有类别特征独热编码，按SK_ID_CURR分组求均值，并统计SK_ID_PREV数量作为计数特征",
+      "why_it_works": "反映借款人历史申请行为特征，如申请类型、拒绝原因等分布",
+      "importance": "high",
+      "code_snippet": "prev_dum = pd.concat([prev_dum, pd.get_dummies(prev[f_], prefix=f_).astype(np.uint8)], axis=1)\navg_prev = prev.groupby('SK_ID_CURR').mean()"
+    },
+    {
+      "name": "POS_CASH统计特征",
+      "logic": "对NAME_CONTRACT_STATUS独热编码，按SK_ID_CURR分组求均值，并统计SK_ID_PREV计数",
+      "why_it_works": "捕捉借款人当前进行中的POS现金贷款状态分布",
+      "importance": "medium",
+      "code_snippet": "pos = pd.concat([pos, pd.get_dummies(pos['NAME_CONTRACT_STATUS'])], axis=1)\navg_pos = pos.groupby('SK_ID_CURR').mean()"
+    },
+    {
+      "name": "credit_card_balance统计特征",
+      "logic": "对NAME_CONTRACT_STATUS独热编码，按SK_ID_CURR分组求均值，并统计SK_ID_PREV计数，特征名前缀'cc_bal_'",
+      "why_it_works": "反映借款人信用卡使用情况，如余额、逾期状态等",
+      "importance": "medium",
+      "code_snippet": "cc_bal = pd.concat([cc_bal, pd.get_dummies(cc_bal['NAME_CONTRACT_STATUS'], prefix='cc_bal_status_')], axis=1)\navg_cc_bal = cc_bal.groupby('SK_ID_CURR').mean()"
+    },
+    {
+      "name": "installments_payments统计特征",
+      "logic": "按SK_ID_CURR分组求均值，特征名前缀'inst_'，并统计SK_ID_PREV计数",
+      "why_it_works": "显示历史分期付款的还款行为，如逾期天数等",
+      "importance": "medium",
+      "code_snippet": "inst['SK_ID_PREV'] = inst['SK_ID_CURR'].map(nb_prevs['SK_ID_PREV'])\navg_inst = inst.groupby('SK_ID_CURR').mean()"
+    }
+  ],
+  "cv_strategy": {
+    "method": "KFold",
+    "split_logic": "随机无放回5折，未使用分层抽样（可能存在不均匀分布）",
+    "leakage_prevention": "所有特征均按SK_ID_CURR聚合，不包含未来信息；训练与测试集独立聚合",
+    "n_folds": 5
+  },
+  "lgb_params": {
+    "final_params": {
+      "n_estimators": 4000,
+      "learning_rate": 0.03,
+      "num_leaves": 30,
+      "colsample_bytree": 0.8,
+      "subsample": 0.9,
+      "max_depth": 7,
+      "reg_alpha": 0.1,
+      "reg_lambda": 0.1,
+      "min_split_gain": 0.01,
+      "min_child_weight": 2,
+      "silent": -1,
+      "verbose": -1
+    },
+    "tuning_order": [],
+    "most_sensitive_params": [
+      "num_leaves",
+      "learning_rate",
+      "max_depth"
+    ]
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "辅助表聚合平均策略",
+      "description": "对bureau_balance、bureau、previous_application、POS_CASH、credit_card_balance、installments_payments六张辅助表，先独热编码类别变量，再按SK_ID_CURR分组求均值，生成稠密数值特征后与主表左连接",
+      "gain": "大幅提升模型表现（Notebook未呈现具体提升但常见于此竞赛）",
+      "essence": "将多对多关系通过统计量压缩为单值特征，降低维度同时保留分布信息"
+    },
+    {
+      "trick": "计数特征",
+      "description": "在每张辅助表中统计每个SK_ID_CURR对应的SK_ID_PREV数量，作为特征加入（如buro_full中的SK_ID_BUREAU被重新赋值为计数）",
+      "gain": "提供用户历史活动频率信息",
+      "essence": "利用基数信息反映用户活跃度或借贷复杂度"
+    },
+    {
+      "trick": "独热编码后取均值",
+      "description": "对类别变量进行独热编码后，再按SK_ID_CURR分组求均值，等价于各类别的占比，避免了稀疏性",
+      "gain": "减少特征维度同时保留类别分布",
+      "essence": "将多值类别编码为连续概率值"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "未使用分层交叉验证",
+      "why": "数据高度不平衡（约8%正样本），随机KFold可能导致某些折内正样本极少甚至为零，影响评估稳定性",
+      "how_to_avoid": "使用StratifiedKFold或设置shuffle=True并调整random_state确保类别分布均衡"
+    },
+    {
+      "what": "缺失值未显式处理",
+      "why": "LightGBM默认可处理缺失值，但若某列全为NaN（如新用户无历史数据），模型可能学到错误模式",
+      "how_to_avoid": "填充缺失值为0或-1，或使用LightGBM的categorical_feature参数处理，但此代码未显式填充"
+    },
+    {
+      "what": "辅助表聚合可能引入未来信息（bureau_balance时间顺序）",
+      "why": "bureau_balance中的MONTHS_BALANCE为负数（过去月份），聚合是所有历史平均，不包含未来。但若数据存在时间跨度问题（如测试集时间晚于训练集），则聚合方式无泄漏",
+      "how_to_avoid": "确认所有辅助表的时间戳均在申请日期之前即可，当前做法安全"
+    }
+  ],
+  "applicable_when": [
+    "多表关联且存在一对多关系的信贷风控场景",
+    "需要将时序/历史行为压缩为静态特征",
+    "使用梯度提升树（LightGBM）作为主要模型"
+  ],
+  "not_applicable_when": [
+    "单表且特征充足无需外部聚合",
+    "要求严格时间序列建模（需考虑时间顺序）",
+    "对特征可解释性要求极高（平均特征难以解释单个样本）"
+  ]
+}

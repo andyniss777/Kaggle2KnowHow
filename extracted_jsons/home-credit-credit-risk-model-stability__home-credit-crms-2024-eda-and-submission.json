@@ -1,0 +1,52 @@
+{
+  "competition": "home-credit-credit-risk-model-stability",
+  "kernel_ref": "home-credit-crms-2024-eda-and-submission",
+  "scenario_tag": "信贷违约预测，要求模型在时间维度上保持稳定性",
+  "data_characteristics": {
+    "data_type": "多表（base、static、credit_bureau等）",
+    "sample_size": "大（训练集base表1526659条记录）",
+    "imbalance_ratio": "严重不平衡（目标变量正样本极少）",
+    "feature_count": "465个原始特征"
+  },
+  "feature_strategies": [],
+  "cv_strategy": {
+    "method": "未知（Notebook仅进行EDA，未展示建模CV）",
+    "split_logic": "未知",
+    "leakage_prevention": "未知",
+    "n_folds": 0
+  },
+  "lgb_params": {},
+  "xgb_params": {},
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "使用Polars处理大文件",
+      "description": "由于训练数据文件巨大（如train_base.csv约数百MB），用Polars替代Pandas进行高效读取和后续处理",
+      "gain": "显著加速大数据框操作",
+      "essence": "利用列式存储与多线程"
+    },
+    {
+      "trick": "预检查重复数据集",
+      "description": "比较csv和parquet文件数量和大小，确认数据一致性",
+      "gain": "避免数据错误",
+      "essence": "数据质量验证"
+    },
+    {
+      "trick": "日期特征分解与可视化",
+      "description": "将date_decision分解为年、月、日序、星期等，并按目标分布绘图，发现COVID-19影响和周末也有决策",
+      "gain": "发现时间分布不均与潜在时序模式",
+      "essence": "时间特征探索"
+    }
+  ],
+  "pitfalls": [],
+  "applicable_when": [
+    "信贷风控场景",
+    "需要模型在时间上表现稳定的业务",
+    "大数据量多表关系建模"
+  ],
+  "not_applicable_when": []
+}

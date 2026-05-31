@@ -1,0 +1,137 @@
+{
+  "competition": "porto-seguro-safe-driver-prediction",
+  "kernel_ref": "2nd-place-lightgbm-solution",
+  "scenario_tag": "汽车保险索赔预测，二分类，正样本严重不平衡（约3.6%）",
+  "data_characteristics": {
+    "data_type": "单表",
+    "sample_size": "大（约595,212行）",
+    "imbalance_ratio": "严重不平衡（正样本比例约3.6%）",
+    "feature_count": "57个原始特征（不含id和target）"
+  },
+  "feature_strategies": [
+    {
+      "name": "缺失值计数",
+      "logic": "统计每行中值为-1的个数，作为新特征'missing'",
+      "why_it_works": "保险数据中-1表示信息缺失，缺失模式可能与风险相关",
+      "importance": "medium",
+      "code_snippet": "train['missing'] = (train==-1).sum(axis=1).astype(float)"
+    },
+    {
+      "name": "类别特征Label编码",
+      "logic": "对所有cat特征使用LabelEncoder进行整数编码",
+      "why_it_works": "树模型可直接处理整数编码，且后续用于计数特征",
+      "importance": "low",
+      "code_snippet": "le = LabelEncoder(); le.fit(train[c]); train[c] = le.transform(train[c])"
+    },
+    {
+      "name": "类别特征OneHot编码",
+      "logic": "对Label编码后的cat特征进行OneHot编码，生成稀疏矩阵",
+      "why_it_works": "扩展特征维度，捕获类别间交互",
+      "importance": "high",
+      "code_snippet": "enc = OneHotEncoder(); enc.fit(train[cat_features]); X_cat = enc.transform(train[cat_features])"
+    },
+    {
+      "name": "ind特征组合",
+      "logic": "将所有ind特征（字符串型）按顺序拼接成一个新特征'new_ind'",
+      "why_it_works": "捕获ind特征组合的独特模式，类似人工交互特征",
+      "importance": "medium",
+      "code_snippet": "train['new_ind'] = train[c].astype(str)+'_'（循环累加）"
+    },
+    {
+      "name": "频率计数特征",
+      "logic": "对每个cat特征（含new_ind）计算其在训练+测试集中的出现次数，作为新特征'%s_count'",
+      "why_it_works": "捕捉类别的稀有程度或流行度，帮助处理长尾类别",
+      "importance": "high",
+      "code_snippet": "d = pd.concat([train[c],test[c]]).value_counts().to_dict(); train['%s_count'%c] = train[c].apply(lambda x:d.get(x,0))"
+    }
+  ],
+  "cv_strategy": {
+    "method": "StratifiedKFold",
+    "split_logic": "分层抽样，保持每折正负样本比例与总体一致",
+    "leakage_prevention": "所有特征变换（LabelEncoder/OneHotEncoder）仅在训练集fit；但频率计数字典使用训练+测试全量数据，存在知识泄漏",
+    "n_folds": 5
+  },
+  "lgb_params": {
+    "final_params": {
+      "objective": "binary",
+      "boosting_type": "gbdt",
+      "learning_rate": 0.1,
+      "num_leaves": 15,
+      "max_bin": 256,
+      "feature_fraction": 0.6,
+      "verbosity": 0,
+      "drop_rate": 0.1,
+      "is_unbalance": false,
+      "max_drop": 50,
+      "min_child_samples": 10,
+      "min_child_weight": 150,
+      "min_split_gain": 0,
+      "subsample": 0.9,
+      "seed": "循环16个随机种子"
+    },
+    "tuning_order": [],
+    "most_sensitive_params": [
+      "num_leaves",
+      "learning_rate",
+      "feature_fraction",
+      "min_data_in_leaf"
+    ]
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [
+      "16个不同随机种子下的LightGBM（每个种子独立训练5折模型）"
+    ],
+    "method": "每个种子内5折预测平均，再对16个种子的平均结果取平均",
+    "key_insight": "多随机种子平均有效降低单次随机性导致的预测方差，提升CV稳定性和最终分数"
+  },
+  "key_tricks": [
+    {
+      "trick": "多随机种子平均",
+      "description": "使用16个不同随机种子，每个种子独立进行5折交叉验证，最终对16个种子的预测取平均",
+      "gain": "显著降低方差，CV分数提升约0.001-0.002",
+      "essence": "集成学习中的Bagging思想，降低单模型随机性"
+    },
+    {
+      "trick": "缺失值计数特征",
+      "description": "统计每行中-1（缺失值）的个数作为新特征",
+      "gain": "中等提升，捕获缺失模式",
+      "essence": "缺失数据本身可能包含预测信息"
+    },
+    {
+      "trick": "频率计数特征",
+      "description": "对类别特征（含组合特征）计算在训练+测试集中出现频率",
+      "gain": "高提升，尤其对长尾类别",
+      "essence": "用计数替代稀疏类别，引入全局统计量"
+    },
+    {
+      "trick": "ind特征组合",
+      "description": "将多个ind字符串特征拼接成单个组合特征",
+      "gain": "中等提升，相当于手工交互特征",
+      "essence": "显式捕获ind之间的组合模式"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "频率计数特征使用了测试集信息",
+      "why": "计算value_counts时concat了train和test，导致测试集信息混入训练过程",
+      "how_to_avoid": "仅用训练集计算频率，或采用交叉验证内部分离的方式"
+    },
+    {
+      "what": "未对严重不平衡采取额外措施",
+      "why": "参数is_unbalance=False，且未使用过采样/欠采样",
+      "how_to_avoid": "可尝试调整scale_pos_weight或采用采样方法"
+    }
+  ],
+  "applicable_when": [
+    "表格数据二分类问题",
+    "存在大量类别特征且类别数较多",
+    "缺失值有特殊含义（如-1编码）",
+    "正负样本不平衡但可接受轻处理"
+  ],
+  "not_applicable_when": [
+    "时序数据或序列数据",
+    "多表关联需要复杂特征工程",
+    "数据量极小（千级别以下）"
+  ]
+}

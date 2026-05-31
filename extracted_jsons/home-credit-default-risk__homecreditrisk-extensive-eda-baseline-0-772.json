@@ -1,0 +1,55 @@
+{
+  "competition": "home-credit-default-risk",
+  "kernel_ref": "homecreditrisk-extensive-eda-baseline-0-772",
+  "scenario_tag": "信用违约风险预测，多源异构数据（应用信息、征信信息、历史借贷等），二分类不平衡问题",
+  "data_characteristics": {
+    "data_type": "多表",
+    "sample_size": "大（训练集307511条）",
+    "imbalance_ratio": "约91%正类（0），9%负类（1）",
+    "feature_count": "原始应用表122个特征，另有多个辅助表"
+  },
+  "feature_strategies": [
+    {
+      "name": "类别特征标签编码",
+      "logic": "对分类变量使用LabelEncoder转换为数值",
+      "why_it_works": "树模型可直接处理数值编码，避免One-Hot导致维度爆炸",
+      "importance": "high",
+      "code_snippet": "（未在文本中提供具体代码，仅提及Handelling Categorical Features）"
+    }
+  ],
+  "cv_strategy": {
+    "method": "未明确说明",
+    "split_logic": "未知",
+    "leakage_prevention": "未知",
+    "n_folds": null
+  },
+  "lgb_params": {
+    "final_params": {},
+    "tuning_order": [],
+    "most_sensitive_params": []
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "EDA可视化驱动特征理解",
+      "description": "通过大量分布图和违约率对比，分析各特征与目标的关系",
+      "gain": "未量化，但有助于理解数据和选择特征",
+      "essence": "数据探索与业务理解"
+    }
+  ],
+  "pitfalls": [],
+  "applicable_when": [
+    "信用风险评分卡",
+    "多表关联的金融风控",
+    "二分类不平衡问题"
+  ],
+  "not_applicable_when": [
+    "回归问题",
+    "时序预测不需要聚合历史"
+  ]
+}

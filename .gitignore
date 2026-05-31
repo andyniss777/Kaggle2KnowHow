@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.DS_Store
+.rag_index/
+output/
+logs/
+checkpoints/
+rag_review_queue/
+examples/quickstart_demo/data/
+*.pkl
+*.npz
+*.npy
+*.html
+*.csv
+!.github/

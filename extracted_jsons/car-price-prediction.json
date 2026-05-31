@@ -1,0 +1,49 @@
+{
+  "competition": "new_kaggle",
+  "kernel_ref": "car-price-prediction",
+  "scenario_tag": "二手车价格回归",
+  "data_characteristics": {
+    "data_type": "单表",
+    "sample_size": "小（约200条）",
+    "imbalance_ratio": "无（回归任务）",
+    "feature_count": "26个原始特征",
+    "target_type": "回归"
+  },
+  "feature_strategies": [],
+  "cv_strategy": {
+    "method": "简单留出验证",
+    "split_logic": "train_test_split（默认比例）",
+    "leakage_prevention": "无特殊处理",
+    "n_folds": 1
+  },
+  "lgb_params": {
+    "final_params": {},
+    "tuning_order": [],
+    "most_sensitive_params": []
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [],
+  "pitfalls": [
+    {
+      "what": "未对类别特征进行有效编码",
+      "why": "使用LabelEncoder可能引入顺序假象",
+      "how_to_avoid": "使用OneHotEncoder或Target Encoding"
+    },
+    {
+      "what": "未进行特征选择或降维",
+      "why": "原始特征较多，可能存在多重共线性",
+      "how_to_avoid": "使用VIF或Lasso进行特征选择"
+    }
+  ],
+  "applicable_when": [
+    "小型回归任务，线性假设成立"
+  ],
+  "not_applicable_when": [
+    "高维数据、非线性关系、需要高精度预测"
+  ]
+}

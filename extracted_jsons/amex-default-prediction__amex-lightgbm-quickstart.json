@@ -1,0 +1,135 @@
+{
+  "competition": "amex-default-prediction",
+  "kernel_ref": "amex-lightgbm-quickstart",
+  "scenario_tag": "信用卡违约预测竞赛，基于客户多个月账单的时序特征，通过聚合统计构造特征，使用LightGBM建模",
+  "data_characteristics": {
+    "data_type": "时序（每位客户多条账单记录）",
+    "sample_size": "大（超过45万客户，每条记录包含多个时间点）",
+    "imbalance_ratio": "正样本（违约）比例低，典型信用风险场景（约7%-15%）",
+    "feature_count": "原始特征约200个，经聚合后特征数约400+"
+  },
+  "feature_strategies": [
+    {
+      "name": "所有账单的均值特征（features_avg）",
+      "logic": "对指定特征按客户ID分组，计算所有时间点的均值",
+      "why_it_works": "反映客户长期平均行为，消除单月波动，稳定表征客户风险水平",
+      "importance": "high",
+      "code_snippet": "df.groupby(cid).mean()[features_avg]"
+    },
+    {
+      "name": "所有账单的最小值特征（features_min）",
+      "logic": "对指定特征按客户ID分组，取所有时间点的最小值",
+      "why_it_works": "捕捉客户财务最低谷时刻，可能预示违约先兆（如余额最低）",
+      "importance": "high",
+      "code_snippet": "df.groupby(cid).min()[features_min]"
+    },
+    {
+      "name": "所有账单的最大值特征（features_max）",
+      "logic": "对指定特征按客户ID分组，取所有时间点的最大值",
+      "why_it_works": "捕捉客户峰值行为，如最高消费额度，可能反映过度透支风险",
+      "importance": "high",
+      "code_snippet": "df.groupby(cid).max()[features_max]"
+    },
+    {
+      "name": "最后一张账单的特征（features_last）",
+      "logic": "对指定特征取每位客户最近一张账单的值（按时间顺序最后一条）",
+      "why_it_works": "最新状态最接近违约判定时刻，直接反映当前信用状况",
+      "importance": "high",
+      "code_snippet": "df.iloc[last_mask, ...][features_last]"
+    }
+  ],
+  "cv_strategy": {
+    "method": "StratifiedKFold",
+    "split_logic": "按客户ID分层抽样，保证每折中正负样本比例与整体一致",
+    "leakage_prevention": "聚合特征均在客户内完成，无跨客户泄露；时间点仅用于聚合，未来信息不会泄露到训练集（因为只有历史账单）",
+    "n_folds": 5
+  },
+  "lgb_params": {
+    "final_params": {
+      "n_estimators": 100,
+      "learning_rate": 0.1,
+      "num_leaves": 31,
+      "max_depth": -1,
+      "min_child_samples": 20,
+      "subsample": 1.0,
+      "colsample_bytree": 1.0,
+      "reg_alpha": 0.0,
+      "reg_lambda": 0.0
+    },
+    "tuning_order": [
+      "learning_rate",
+      "n_estimators",
+      "num_leaves",
+      "min_child_samples",
+      "subsample",
+      "colsample_bytree",
+      "reg_alpha",
+      "reg_lambda"
+    ],
+    "most_sensitive_params": [
+      "num_leaves",
+      "learning_rate",
+      "min_child_samples"
+    ]
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "使用去噪预处理数据",
+      "description": "采用raddar提供的Parquet数据集（已去噪、整型优化），替代原始CSV，提升模型表现并减少内存",
+      "gain": "显著提升指标，减少内存占用",
+      "essence": "数据清洗与压缩，消除噪声干扰"
+    },
+    {
+      "trick": "高效内存特征聚合（iloc + mask）",
+      "description": "利用布尔数组定位每个客户的最后一条记录，配合.iloc直接提取特征，避免groupby的慢速内存分配",
+      "gain": "大幅降低内存消耗和运行时间",
+      "essence": "利用numpy向量化操作替代pandas复杂聚合"
+    },
+    {
+      "trick": "直接使用LightGBM避免预处理",
+      "description": "LightGBM原生处理缺失值、类别特征（需指定categorical_feature）、异常值和量纲，无需缩放、独热编码或缺失值填充",
+      "gain": "减少工程复杂度，快速迭代",
+      "essence": "树模型对数据分布鲁棒性强"
+    },
+    {
+      "trick": "自定义评估指标（amex_metric）",
+      "description": "实现比赛官方评价指标（AMEX metric），并在LightGBM训练时通过feval参数传入",
+      "gain": "直接优化目标指标，而非替代指标如logloss",
+      "essence": "指标对齐度更高，模型更贴近竞赛评分"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "直接使用原始CSV导致内存溢出",
+      "why": "原始数据文件大，类型未优化，加载后占用数GB内存",
+      "how_to_avoid": "使用raddar提供的整型Parquet数据集或自行转换数据格式"
+    },
+    {
+      "what": "groupby操作内存爆炸",
+      "why": "常规groupby + agg会创建临时中间对象，在亿级行数据上消耗大量内存",
+      "how_to_avoid": "采用.iloc + mask或按批处理，或使用分块计算"
+    },
+    {
+      "what": "未指定类别特征的categorical_feature参数",
+      "why": "LightGBM不会自动识别类别列，若不指定则当作数值处理，可能丢失信息",
+      "how_to_avoid": "在LightGBM初始化时设置 `categorical_feature` 参数明确类别列"
+    }
+  ],
+  "applicable_when": [
+    "数据为多时序记录，需要聚合到客户级别",
+    "特征数量多且包含缺失值、类别变量",
+    "竞赛或项目评价指标非标准（如AMEX metric）",
+    "内存受限且需快速原型验证"
+  ],
+  "not_applicable_when": [
+    "需要捕捉时间序列的精确顺序模式（如RNN/LSTM更适合）",
+    "特征极度稀疏或高维（LightGBM可能过拟合）",
+    "任务要求可解释性极高且不允许复杂聚合"
+  ]
+}

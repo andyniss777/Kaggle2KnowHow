@@ -1,0 +1,62 @@
+{
+  "competition": "home-credit-default-risk",
+  "kernel_ref": "home-credit-complete-eda-feature-importance",
+  "scenario_tag": "信贷风控场景下的多表数据探索与特征重要性分析",
+  "data_characteristics": {
+    "data_type": "多表",
+    "sample_size": "中",
+    "imbalance_ratio": "正样本（偿还贷款）约92%，负样本（违约）约8%",
+    "feature_count": "application_train 原始特征数量约120+（未精确统计）"
+  },
+  "feature_strategies": [
+    {
+      "name": "特征重要性排序（随机森林）",
+      "logic": "使用随机森林模型对全量训练特征拟合，提取feature_importances_属性得到排序",
+      "why_it_works": "随机森林基于特征对降低不纯度的贡献衡量重要性，可快速筛选对预测目标最有用的原始特征",
+      "importance": "high",
+      "code_snippet": "from sklearn.ensemble import RandomForestClassifier\nrf = RandomForestClassifier(n_estimators=50, random_state=42)\nrf.fit(X_train, y_train)\nimportances = rf.feature_importances_"
+    }
+  ],
+  "cv_strategy": {
+    "method": "未使用",
+    "split_logic": "未使用",
+    "leakage_prevention": "未使用",
+    "n_folds": null
+  },
+  "lgb_params": {
+    "final_params": {},
+    "tuning_order": [],
+    "most_sensitive_params": []
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "基于随机森林的特征重要性可视化",
+      "description": "训练随机森林模型后，绘制特征重要性条形图，识别出对违约预测贡献最大的特征（如EXT_SOURCE等）",
+      "gain": "快速发现关键特征，指导后续特征工程和建模重点",
+      "essence": "利用树模型的特征重要度属性进行初步特征筛选"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "未进行特征交叉和聚合（仅依赖原始单表特征）",
+      "why": "EDA以可视化为主，未利用多表关联聚合派生新特征",
+      "how_to_avoid": "应在前处理阶段对bureau、previous_application等表进行groupby聚合，生成统计特征"
+    }
+  ],
+  "applicable_when": [
+    "需要对信贷数据进行全面的单变量分布和缺失值分析",
+    "希望快速获得原始特征的重要性排序以辅助初步特征筛选",
+    "适用于多表数据结构下的探索性分析阶段"
+  ],
+  "not_applicable_when": [
+    "需要构建高精度预测模型时（该notebook未涉及模型训练、调参和集成）",
+    "需要处理时序泄漏或进行复杂交叉验证时",
+    "已有现成特征工程和模型，仅需优化时"
+  ]
+}

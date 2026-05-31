@@ -1,0 +1,152 @@
+{
+  "competition": "new_kaggle",
+  "kernel_ref": "kapturov-geekbrains-loan-default-prediction-comp",
+  "scenario_tag": "个人信贷违约二分类",
+  "data_characteristics": {
+    "data_type": "单表",
+    "sample_size": "小",
+    "imbalance_ratio": "未明确，但训练集正负样本比例约为1:4（根据目标变量分布推测）",
+    "feature_count": "原始特征约20-30个，处理后约40个（含独热编码）",
+    "target_type": "分类"
+  },
+  "feature_strategies": [
+    {
+      "name": "删除高相关特征（Number of Credit Problems）",
+      "logic": "计算相关性矩阵，移除与另一特征（Bankruptcies）相关性>0.7的特征，避免多重共线性",
+      "why_it_works": "高相关特征导致模型不稳定，系数膨胀，影响解释性",
+      "importance": "high",
+      "code_snippet": "train.drop('Number of Credit Problems', axis=1, inplace=True)"
+    },
+    {
+      "name": "删除高相关特征（Monthly Debt）",
+      "logic": "计算相关性矩阵，移除与Annual Income相关性>0.7的Monthly Debt，因其与Current Credit Balance相关",
+      "why_it_works": "同理由，减少冗余特征，避免多重共线性",
+      "importance": "high",
+      "code_snippet": "train.drop('Monthly Debt', axis=1, inplace=True)"
+    },
+    {
+      "name": "缺失值填充（数值型）",
+      "logic": "对于Annual Income、Months since last delinquent、Bankruptcies、Credit Score，使用中位数填充",
+      "why_it_works": "中位数对异常值不敏感，适合非正态分布特征",
+      "importance": "high",
+      "code_snippet": "train['Annual Income'].fillna(train['Annual Income'].median(), inplace=True)"
+    },
+    {
+      "name": "缺失值填充（类别型）",
+      "logic": "对于Years in current job，使用众数（Annual Income的众数）填充",
+      "why_it_works": "众数适合分类变量，保持分布",
+      "importance": "medium",
+      "code_snippet": "train['Years in current job'].fillna(train['Annual Income'].mode().iloc[0], inplace=True)"
+    },
+    {
+      "name": "独热编码",
+      "logic": "对类别特征执行pd.get_dummies(drop_first=True)以生成哑变量",
+      "why_it_works": "将无序类别转换为数值，便于线性模型和树模型使用",
+      "importance": "high",
+      "code_snippet": "X = pd.get_dummies(X, drop_first=True)"
+    },
+    {
+      "name": "删除训练集有而测试集无的类别",
+      "logic": "移除训练集独热编码后出现的'Purpose_renewable energy'列（仅2个样本），避免MinMaxScaler维度不匹配",
+      "why_it_works": "保证训练和测试特征一致，防止标准化报错",
+      "importance": "high",
+      "code_snippet": "X = X.drop('Purpose_renewable energy', axis=1)"
+    },
+    {
+      "name": "MinMaxScaler标准化",
+      "logic": "对所有数值特征和哑变量进行MinMax缩放至[0,1]",
+      "why_it_works": "消除量纲影响，适合逻辑回归和KNN等距离敏感模型",
+      "importance": "high",
+      "code_snippet": "sc = MinMaxScaler(); train_std = sc.fit_transform(X); test_std = sc.transform(test)"
+    }
+  ],
+  "cv_strategy": {
+    "method": "未使用交叉验证，直接全量训练集训练后预测测试集",
+    "split_logic": "无",
+    "leakage_prevention": "无（但缺失值填充和标准化均基于训练集统计量，防止信息泄露）",
+    "n_folds": 1
+  },
+  "lgb_params": {
+    "final_params": {},
+    "tuning_order": [],
+    "most_sensitive_params": []
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "基于相关性矩阵删除高相关特征",
+      "description": "检查特征间相关性，删除相关系数>0.7的冗余特征（Number of Credit Problems与Monthly Debt）",
+      "gain": "避免多重共线性，提升模型稳定性",
+      "essence": "特征选择"
+    },
+    {
+      "trick": "中位数填充缺失值",
+      "description": "对非正态分布数值特征使用中位数填充，而非均值",
+      "gain": "对异常值鲁棒，保持分布中心",
+      "essence": "缺失值处理"
+    },
+    {
+      "trick": "独热编码后删除训练集独有类别",
+      "description": "检查训练集和测试集独热编码后的列差异，删除训练集独有的列（Purpose_renewable energy），保证特征一致",
+      "gain": "避免模型预测时特征维度错误",
+      "essence": "特征对齐"
+    },
+    {
+      "trick": "MinMaxScaler标准化",
+      "description": "将所有特征缩放到[0,1]区间",
+      "gain": "消除量纲，提升逻辑回归和KNN效果",
+      "essence": "数据标准化"
+    },
+    {
+      "trick": "决策树限制最大深度",
+      "description": "DecisionTreeClassifier(max_depth=5)防止过拟合",
+      "gain": "提高泛化能力",
+      "essence": "正则化"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "未使用交叉验证或验证集",
+      "why": "全量训练集训练后直接预测测试集，无法评估模型泛化能力，容易过拟合",
+      "how_to_avoid": "划分验证集（如70%训练，30%验证）或使用K折交叉验证进行超参数调优和模型选择"
+    },
+    {
+      "what": "直接删除高相关特征可能丢失信息",
+      "why": "虽然避免多重共线性，但可能删除包含有用预测信息的特征",
+      "how_to_avoid": "改用PCA或正则化（如L2）处理相关特征，或保留并采用树模型"
+    },
+    {
+      "what": "缺失值填充未考虑特征分布差异",
+      "why": "所有数值特征统一用中位数填充，忽略了不同特征可能需要不同填充策略（如时间序列特征用前向填充）",
+      "how_to_avoid": "根据业务含义和分布特性选择填充方法（如均值、中位数、插值、模型预测等）"
+    },
+    {
+      "what": "未处理异常值",
+      "why": "未检测和处理异常值，可能影响MinMaxScaler和线性模型",
+      "how_to_avoid": "使用箱线图或Z-score识别异常值，并进行截尾或分箱处理"
+    },
+    {
+      "what": "仅测试了简单模型，未使用集成方法",
+      "why": "逻辑回归、KNN、决策树在复杂任务上表现可能不如集成模型（如随机森林、XGBoost）",
+      "how_to_avoid": "尝试随机森林、梯度提升树等集成模型，并调参"
+    }
+  ],
+  "applicable_when": [
+    "小规模信贷违约预测任务（样本量<1万）",
+    "特征主要为数值型和低基数类别，且存在高相关性",
+    "需要快速建立基线模型，且可解释性要求高（逻辑回归）",
+    "对特征数量适中（<50）且无严重缺失的任务"
+  ],
+  "not_applicable_when": [
+    "大规模高维数据（特征>1000）",
+    "存在大量文本或图像等非结构化特征",
+    "严重类别不平衡（<1:20）且未使用重采样或加权方法",
+    "需要高精度预测且允许复杂模型（如深度学习）",
+    "特征之间高度线性相关且希望保留全部信息"
+  ]
+}

@@ -1,0 +1,97 @@
+{
+  "competition": "jane-street-real-time-market-data-forecasting",
+  "kernel_ref": "0-008-js-rmf-ensemble-xgb-nn-tabm-ridge",
+  "task_type": "regression",
+  "market_scope": "single_asset",
+  "data_characteristics": {
+    "frequency": "mixed",
+    "data_type": "order_book",
+    "online_constraint": "code_competition",
+    "sample_weight_used": true
+  },
+  "feature_strategies": [
+    {
+      "name": "lag",
+      "logic": "Notebook 中明确出现 lag 相关特征或处理逻辑。",
+      "why_it_works": "该类特征直接对应量化交易中的时序、截面或微观结构信号。",
+      "scope": "time_series",
+      "code_snippet": "    # Features: 79 base features + 9 lagged features\n    feature_cols = [f\"feature_{idx:02d}\" for idx in range(79)] + [f\"responder_{idx}_lag_1\" for idx in range(9)]\n    # Paths to pre-trained models\n    model_paths = [\n        \"/kaggle/input/js-xs-nn-trained-model\",  # Neural Network models\n        \"/kaggle/input/js-with-lags-trained-xgb/result.pkl\", # XGBoost model"
+    },
+    {
+      "name": "feature",
+      "logic": "Notebook 中明确出现 feature 相关特征或处理逻辑。",
+      "why_it_works": "该类特征直接对应量化交易中的时序、截面或微观结构信号。",
+      "scope": "cross_section",
+      "code_snippet": "    # Features: 79 base features + 9 lagged features\n    feature_cols = [f\"feature_{idx:02d}\" for idx in range(79)] + [f\"responder_{idx}_lag_1\" for idx in range(9)]\n    # Paths to pre-trained models\n    model_paths = [\n        \"/kaggle/input/js-xs-nn-trained-model\",  # Neural Network models\n        \"/kaggle/input/js-with-lags-trained-xgb/result.pkl\", # XGBoost model"
+    },
+    {
+      "name": "target",
+      "logic": "Notebook 中明确出现 target 相关特征或处理逻辑。",
+      "why_it_works": "该类特征直接对应量化交易中的时序、截面或微观结构信号。",
+      "scope": "time_series",
+      "code_snippet": "    target_col = \"responder_6\"  # Target variable name\n    # Features: 79 base features + 9 lagged features\n    feature_cols = [f\"feature_{idx:02d}\" for idx in range(79)] + [f\"responder_{idx}_lag_1\" for idx in range(9)]\n    # Paths to pre-trained models\n    model_paths = [\n        \"/kaggle/input/js-xs-nn-trained-model\",  # Neural Network models"
+    },
+    {
+      "name": "weight",
+      "logic": "Notebook 中明确出现 weight 相关特征或处理逻辑。",
+      "why_it_works": "该类特征直接对应量化交易中的时序、截面或微观结构信号。",
+      "scope": "time_series",
+      "code_snippet": "- 2024/12/24 : find weights ensemble and add in predict() preds = (w) * preds_xgb + (w-1) * preds_nn\n- 2024/12/26 : XGB local train modelx5 add. dataset is here\n    - https://www.kaggle.com/code/hideyukizushi/js-nnx5-xgbx6-weighted-blend-lb-0-0077\n- 2025/01/02 : add weights ensemble of public notebook\n    - https://www.kaggle.com/code/yunsuxiaozi/js-ridge-baseline?scriptVersionId=202739388\n    - https://www.kaggle.com/code/hideyukizushi/js-nnx5-xgbx5-weighted-blend-lb-0-0078/notebook?scriptVersionId=215419804"
+    }
+  ],
+  "validation_strategy": {
+    "method": "time_series_split",
+    "split_logic": "从 notebook 文本中检测到时序/折数关键词，推断为时间序列或分折验证。",
+    "leakage_prevention": "优先保留 purged/embargo/time split 等做法；未检测到时标记为需人工复核。",
+    "metric_alignment": "依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。"
+  },
+  "modeling": {
+    "models": [
+      "LightGBM",
+      "XGBoost",
+      "CatBoost",
+      "PyTorchNN",
+      "Transformer",
+      "Ridge"
+    ],
+    "objective": "基于 regression 任务的 notebook 启发式推断目标。",
+    "sample_weight_handling": "检测到 weight 相关字段",
+    "post_processing": [
+      "clipping",
+      "ensemble blending"
+    ]
+  },
+  "ensemble": {
+    "method": "ensemble",
+    "why": "Notebook 文本中出现 ensemble/blend 或多模型关键词。",
+    "execution_layer": "prediction blending"
+  },
+  "execution_constraints": [
+    "notebook_runtime_limit",
+    "competition_runtime_limit"
+  ],
+  "key_tricks": [
+    {
+      "trick": "heuristic_keyword_summary",
+      "description": "从 notebook 文本中提取高频建模关键词并转成结构化摘要。",
+      "gain": "在无 API key 环境下仍可继续构建基础知识库。",
+      "essence": "先保留可验证的显式信息，再由后续汇总阶段做共性抽象。"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "当前结果来自本地启发式抽取而非 LLM 深度理解。",
+      "why": "环境中缺少 API 认证，无法调用远端模型做语义提炼。",
+      "how_to_avoid": "补齐 API key 后重跑 analyze_quant.py 获得更高质量抽取。"
+    }
+  ],
+  "applicable_when": [
+    "需要离线先构建基础结构化知识库",
+    "需要快速统计 notebook 中显式出现的模型/验证/特征关键词"
+  ],
+  "not_applicable_when": [
+    "需要精细归纳复杂代码隐含逻辑",
+    "需要高质量自然语言提炼和方法抽象"
+  ],
+  "extraction_mode": "heuristic"
+}

@@ -1,0 +1,127 @@
+{
+  "competition": "amex-default-prediction",
+  "kernel_ref": "amex-lgbm-dart-cv-0-7963",
+  "scenario_tag": "信贷违约预测，客户级别时序数据聚合，二分类，样本不平衡（正样本占比约6%）",
+  "data_characteristics": {
+    "data_type": "时序数据聚合为单表（每个客户一条记录）",
+    "sample_size": "大（训练集约550万客户，测试集约450万客户）",
+    "imbalance_ratio": "约1:15（正样本约6%，负样本约94%）",
+    "feature_count": "原始特征约190个（数值+类别），聚合后特征数量约190*5 + 11*3 ≈ 980个"
+  },
+  "feature_strategies": [
+    {
+      "name": "数值特征时序聚合（mean, std, min, max, last）",
+      "logic": "对每个客户按时间顺序聚合数值特征：mean（均值）、std（标准差）、min（最小值）、max（最大值）、last（最近一次值）",
+      "why_it_works": "信用卡消费行为具有时序模式，聚合统计量能捕获客户长期习惯和近期变化",
+      "importance": "high",
+      "code_snippet": "train_num_agg = train.groupby(\"customer_ID\")[num_features].agg(['mean', 'std', 'min', 'max', 'last'])"
+    },
+    {
+      "name": "类别特征时序聚合（count, last, nunique）",
+      "logic": "对每个客户的类别特征聚合：count（出现次数）、last（最近一次值）、nunique（唯一值个数）",
+      "why_it_works": "类别特征反映客户行为类型，聚合后可量化行为频率和多样性",
+      "importance": "high",
+      "code_snippet": "train_cat_agg = train.groupby(\"customer_ID\")[cat_features].agg(['count', 'last', 'nunique'])"
+    },
+    {
+      "name": "最近值round2特征",
+      "logic": "对含有'last'的浮点数列进行四舍五入保留2位小数，生成新特征'col_round2'",
+      "why_it_works": "信用卡金额往往有小数，round2可降低噪声、增强稳定特征模式，可能提升模型对金额敏感度的捕捉",
+      "importance": "medium",
+      "code_snippet": "train[col + '_round2'] = train[col].round(2)"
+    }
+  ],
+  "cv_strategy": {
+    "method": "StratifiedKFold（分层K折）",
+    "split_logic": "根据目标变量（target）分层抽样，保持每折正负样本比例与整体一致",
+    "leakage_prevention": "聚合特征是在每个客户内部进行，不跨客户；交叉验证时仅使用训练集内部分割，无时间泄露",
+    "n_folds": 5
+  },
+  "lgb_params": {
+    "final_params": {
+      "objective": "binary",
+      "metric": "binary_logloss",
+      "boosting": "dart",
+      "seed": 42,
+      "num_leaves": 100,
+      "learning_rate": 0.01,
+      "feature_fraction": 0.2,
+      "bagging_freq": 10,
+      "bagging_fraction": 0.5,
+      "n_jobs": -1,
+      "lambda_l2": 2,
+      "min_data_in_leaf": 40,
+      "num_boost_round": 10500
+    },
+    "tuning_order": [
+      "boosting（dart替代gbdt）",
+      "num_leaves（100）",
+      "learning_rate（0.01）",
+      "feature_fraction（0.20）",
+      "bagging_fraction（0.50）",
+      "lambda_l2（2）",
+      "min_data_in_leaf（40）"
+    ],
+    "most_sensitive_params": [
+      "num_leaves",
+      "learning_rate",
+      "feature_fraction",
+      "bagging_fraction"
+    ]
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "使用DART boosting",
+      "description": "LightGBM的boosting方法设置为'dart'，即Dropouts meet Multiple Additive Regression Trees",
+      "gain": "相比默认gbdt，CV得分从0.794提升至0.7963（+0.0023）",
+      "essence": "引入dropout正则化，防止过拟合，提升模型泛化能力"
+    },
+    {
+      "trick": "类别特征Label Encoder + 指定categorical_feature",
+      "description": "对聚合后的类别特征（如B_30_last等）进行Label Encoding，并在lightgbm Dataset中指定为categorical_feature",
+      "gain": "防止树模型对类别特征做无意义的数值排序，提升非线性拟合能力",
+      "essence": "利用lightgbm原生分类特征支持，避免独热编码维度爆炸"
+    },
+    {
+      "trick": "自定义Amex评估指标作为early stopping回调",
+      "description": "定义lgb_amex_metric函数，在训练时通过feval或callbacks使用该指标监控验证集表现（但代码未展示early stopping具体实现，仅定义）",
+      "gain": "直接优化比赛目标指标，而非辅助的logloss",
+      "essence": "评价指标对齐，使模型训练方向与最终排名一致"
+    },
+    {
+      "trick": "对last浮点特征做round2",
+      "description": "将名称含'last'的浮点列四舍五入至小数点后2位作为新特征加入",
+      "gain": "小幅提升CV得分，降低金额类特征的噪声",
+      "essence": "特征工程中的去噪与离散化"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "高维聚合特征可能导致过拟合",
+      "why": "从原始190+特征聚合出约980个特征，且使用复杂统计量，容易学习到噪声",
+      "how_to_avoid": "增加正则化参数（如lambda_l2=2，min_data_in_leaf=40），使用DART的dropout，并减少树深度（num_leaves=100）"
+    },
+    {
+      "what": "类别特征在聚合后直接Label Encoding可能引入顺序假设",
+      "why": "LabelEncoder给不同类别赋予数字顺序，但类别本身无顺序，可能误导树模型",
+      "how_to_avoid": "在lightgbm中通过categorical_feature参数告知模型这些特征是分类的，从而使用分箱而非排序分裂"
+    }
+  ],
+  "applicable_when": [
+    "具有时序行为的客户级别预测问题",
+    "数据量较大（百万级样本以上）",
+    "目标类别不平衡，且有自定义评估指标",
+    "需要强正则化防止过拟合的场景"
+  ],
+  "not_applicable_when": [
+    "样本量较小（<10万）时，DART可能不稳定",
+    "没有时序特征，或客户级别无需聚合",
+    "类别特征数量极少且无时序信息"
+  ]
+}

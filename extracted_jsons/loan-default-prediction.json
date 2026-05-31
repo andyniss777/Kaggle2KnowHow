@@ -1,0 +1,115 @@
+{
+  "competition": "new_kaggle",
+  "kernel_ref": "loan-default-prediction",
+  "scenario_tag": "个人信贷违约二分类（实际Notebook重点为缺失值填充：用CatBoost回归预测Credit Score和Annual Income）",
+  "data_characteristics": {
+    "data_type": "单表",
+    "sample_size": "中（约20万行，来自train.csv）",
+    "imbalance_ratio": "正负样本比例未明确给出，但原始问题为违约预测，通常存在不平衡",
+    "feature_count": "原始特征15个（含目标Credit Default）",
+    "target_type": "分类"
+  },
+  "feature_strategies": [
+    {
+      "name": "Credit_Score_isnan",
+      "logic": "检查Credit Score是否缺失，若缺失则标记为1，否则为0；填充时先用中位数填充，再用回归模型预测修正",
+      "why_it_works": "保留缺失本身的信息，后续回归填充能更好地利用其他特征预测缺失值",
+      "importance": "high",
+      "code_snippet": "df['Credit_Score_isnan'] = 0\ndf.loc[df['Credit Score'].isna(), 'Credit_Score_isnan'] = 1\ndf['Credit Score'].fillna(self.medians['Credit Score'], inplace=True)"
+    },
+    {
+      "name": "Annual_Income_isnan",
+      "logic": "检查Annual Income是否缺失，标记后先用中位数填充，再通过回归模型预测准确值",
+      "why_it_works": "同Credit_Score_isnan，保留缺失指示变量可提升模型对缺失模式的捕捉能力",
+      "importance": "high",
+      "code_snippet": "df['Annual_Income_isnan'] = 0\ndf.loc[df['Annual Income'].isna(), 'Annual_Income_isnan'] = 1\ndf['Annual Income'].fillna(self.medians['Annual Income'], inplace=True)"
+    },
+    {
+      "name": "Years in current job 填充",
+      "logic": "缺失值填充为'0 years'",
+      "why_it_works": "工作年限缺失可能意味着无工作或新入职，填充为0年合理",
+      "importance": "medium",
+      "code_snippet": "df['Years in current job'] = df['Years in current job'].fillna('0 years')"
+    },
+    {
+      "name": "Months since last delinquent 填充",
+      "logic": "缺失值填充为0",
+      "why_it_works": "缺失可能意味着从未有过逾期，故填充为0个月",
+      "importance": "medium",
+      "code_snippet": "df['Months since last delinquent'] = df['Months since last delinquent'].fillna(0)"
+    },
+    {
+      "name": "Bankruptcies 填充",
+      "logic": "用众数填充缺失值",
+      "why_it_works": "破产次数分布偏斜，众数填充能保持分布稳定性",
+      "importance": "low",
+      "code_snippet": "df['Bankruptcies'] = df.Bankruptcies.fillna(self.mode[0])"
+    },
+    {
+      "name": "Current Loan Amount 异常值修正",
+      "logic": "将99999999视为异常，用中位数替换",
+      "why_it_works": "99999999可能是占位符或录入错误，中位数更稳健",
+      "importance": "medium",
+      "code_snippet": "df.loc[df['Current Loan Amount'] == 99999999, 'Current Loan Amount'] = self.medians['Current Loan Amount']"
+    }
+  ],
+  "cv_strategy": {
+    "method": "简单随机切分（用于回归模型训练）",
+    "split_logic": "train_test_split，测试集30%，随机种子42",
+    "leakage_prevention": "仅对无缺失样本训练，避免用填充后的数据训练，防止数据泄露",
+    "n_folds": 2
+  },
+  "lgb_params": {
+    "final_params": {},
+    "tuning_order": [],
+    "most_sensitive_params": []
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "使用CatBoost回归填充高缺失率数值特征",
+      "description": "对Credit Score和Annual Income两个连续特征，先用中位数临时填充，再训练CatBoost回归模型利用其他特征预测真实值，最后将预测值填入缺失位置",
+      "gain": "比单纯统计填充更精准，保留了特征与目标的关系",
+      "essence": "利用监督学习进行缺失值插补，避免简单填充带来的偏差"
+    },
+    {
+      "trick": "缺失指示变量",
+      "description": "为每个有缺失的数值特征创建二值变量（isnan），标记是否为缺失值，保留缺失模式信息",
+      "gain": "使模型能学到缺失本身的预测能力",
+      "essence": "将缺失作为一种独立信息输入模型"
+    },
+    {
+      "trick": "异常值替换",
+      "description": "将Current Loan Amount中的99999999替换为中位数，防止极端值干扰模型",
+      "gain": "提升模型稳定性和泛化能力",
+      "essence": "基于业务常识处理明显错误值"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "回归填充时可能引入目标泄露",
+      "why": "Credit Score和Annual Income可能与目标Credit Default高度相关，如果使用包含目标的样本训练回归模型，可能将目标信息间接引入填充值",
+      "how_to_avoid": "确保用于训练回归模型的数据不包含目标变量Credit Default，代码已drop掉该列"
+    },
+    {
+      "what": "填充后未进一步验证回归效果",
+      "why": "仅输出了R2，但未检查填充值分布与原分布一致性，可能改变数据分布",
+      "how_to_avoid": "填充后应可视化分布对比，或通过分类模型验证填充效果"
+    }
+  ],
+  "applicable_when": [
+    "存在多个连续特征缺失且对业务重要（如收入、信用评分）",
+    "数据量中等以上，可支撑回归模型训练",
+    "缺失模式非完全随机（MNAR），需要利用其他特征预测"
+  ],
+  "not_applicable_when": [
+    "缺失率极低，简单填充即可",
+    "缺失特征与目标高度无关，或没有足够特征用于预测",
+    "数据量很小，回归模型容易过拟合"
+  ]
+}

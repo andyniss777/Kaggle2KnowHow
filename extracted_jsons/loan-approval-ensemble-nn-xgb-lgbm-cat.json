@@ -1,0 +1,72 @@
+{
+  "task_type": "binary classification",
+  "target_variable": "loan_status",
+  "evaluation_metric": "roc_auc_score, accuracy_score",
+  "data_preprocessing": {
+    "missing_value_handling": [
+      "SimpleImputer",
+      "KNNImputer"
+    ],
+    "outlier_handling": "not applied (Config.outliers='N')",
+    "scaling": [
+      "StandardScaler",
+      "MinMaxScaler"
+    ],
+    "encoding": [
+      "OneHotEncoder",
+      "LabelEncoder",
+      "OrdinalEncoder",
+      "CatBoostEncoder",
+      "MEstimateEncoder"
+    ],
+    "memory_optimization": "reduce_mem function: cast numeric columns to smallest possible int/float types",
+    "data_augmentation": "concatenated original dataset (credit_risk_dataset.csv) and removed duplicates"
+  },
+  "feature_engineering": {
+    "log_transform": "not applied (Config.log_trf='N')",
+    "feature_engineering_flag": "Config.feature_eng='Y' (explicit custom features not shown in snippet)",
+    "categorical_feature_identification": "select_dtypes(include=['object','bool'])",
+    "numerical_feature_identification": "select_dtypes(exclude=['object','bool'])"
+  },
+  "model_selection": {
+    "models_used": [
+      "XGBClassifier",
+      "LGBMClassifier",
+      "CatBoostClassifier",
+      "RandomForestClassifier",
+      "HistGradientBoostingClassifier",
+      "GradientBoostingClassifier",
+      "RidgeClassifier",
+      "LogisticRegression",
+      "NeuralNetwork (Keras Sequential)"
+    ],
+    "cross_validation": [
+      "RepeatedStratifiedKFold",
+      "StratifiedKFold",
+      "KFold",
+      "RepeatedKFold",
+      "StratifiedGroupKFold"
+    ],
+    "class_weight_handling": "compute_class_weight from sklearn",
+    "hyperparameter_tuning": {
+      "framework": "Optuna",
+      "samplers": [
+        "TPESampler",
+        "CmaEsSampler"
+      ],
+      "pruner": "HyperbandPruner"
+    }
+  },
+  "ensemble_method": {
+    "voting": "VotingClassifier (sklearn.ensemble)",
+    "stacking": "not explicitly used in snippet but multiple base models trained"
+  },
+  "other_techniques": {
+    "early_stopping": "used for LightGBM (early_stopping callback) and Keras (EarlyStopping callback); Config.early_stop=200",
+    "regularization": "tensorflow.keras.regularizers",
+    "shuffle": "train_test_split and cross-validation with shuffle",
+    "pipeline": "sklearn.pipeline.Pipeline, make_pipeline",
+    "column_transformer": "ColumnTransformer",
+    "data_split": "train_test_split (implied by imports)"
+  }
+}

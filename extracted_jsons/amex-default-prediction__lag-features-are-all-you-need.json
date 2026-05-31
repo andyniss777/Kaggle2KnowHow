@@ -1,0 +1,86 @@
+{
+  "competition": "amex-default-prediction",
+  "kernel_ref": "lag-features-are-all-you-need",
+  "scenario_tag": "基于客户历史交易时序数据，通过构造首尾差值/比率滞后特征提升LightGBM模型性能",
+  "data_characteristics": {
+    "data_type": "时序（多行/客户）",
+    "sample_size": "大（训练集约数百万行，测试集类似）",
+    "imbalance_ratio": "正负样本比例约为1:4（竞赛默认预测常见不平衡）",
+    "feature_count": "原始数值特征约180个，类别特征11个"
+  },
+  "feature_strategies": [
+    {
+      "name": "数值聚合特征",
+      "logic": "对每个客户按customer_ID分组，对数值特征计算first、mean、std、min、max、last六种聚合，列名拼接如'feature_first'",
+      "why_it_works": "将时序信息压缩为静态特征，last反映最新状态，first反映初始状态，统计量捕捉分布",
+      "importance": "high",
+      "code_snippet": "train_num_agg = train.groupby('customer_ID')[num_features].agg(['first', 'mean', 'std', 'min', 'max', 'last'])\ntrain_num_agg.columns = ['_'.join(x) for x in train_num_agg.columns]"
+    },
+    {
+      "name": "数值滞后特征（Lag）",
+      "logic": "对于每个数值特征，若同时存在'last'和'first'列，则构造差值'last - first'和比值'last / first'，列名如'feature_last_lag_sub'和'feature_last_lag_div'",
+      "why_it_works": "捕捉客户整个观察期间的变化方向和幅度，对违约预测有强判别力（last本身已很强，差值/比率进一步刻画趋势）",
+      "importance": "high",
+      "code_snippet": "for col in train_num_agg:\n    if 'last' in col and col.replace('last', 'first') in train_num_agg:\n        train_num_agg[col + '_lag_sub'] = train_num_agg[col] - train_num_agg[col.replace('last', 'first')]\n        train_num_agg[col + '_lag_div'] = train_num_agg[col] / train_num_agg[col.replace('last', 'first')]"
+    },
+    {
+      "name": "类别聚合特征",
+      "logic": "对每个客户按customer_ID分组，对类别特征计算count、first、last、nunique四种聚合",
+      "why_it_works": "类别特征的首尾值和唯一值数量反映行为模式和稳定性",
+      "importance": "medium",
+      "code_snippet": "train_cat_agg = train.groupby('customer_ID')[cat_features].agg(['count', 'first', 'last', 'nunique'])\ntrain_cat_agg.columns = ['_'.join(x) for x in train_cat_agg.columns]"
+    }
+  ],
+  "cv_strategy": {
+    "method": "StratifiedKFold（分层5折交叉验证）",
+    "split_logic": "按目标变量target进行分层抽样，确保每折正负样本比例与整体一致",
+    "leakage_prevention": "所有特征都在客户级别聚合后生成，无时间穿越风险；分组操作在客户ID内完成",
+    "n_folds": 5
+  },
+  "lgb_params": {
+    "final_params": {},
+    "tuning_order": [],
+    "most_sensitive_params": []
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [
+      "LightGBM (DART)",
+      "CatBoost",
+      "XGBoost"
+    ],
+    "method": "原本计划集成，但最终仅使用LightGBM单模型（因为lag特征使其性能超越集成）",
+    "key_insight": "强特征可替代多模型集成，单LightGBM+lag特征效果优于LightGBM+CatBoost+XGB集成"
+  },
+  "key_tricks": [
+    {
+      "trick": "首尾差值/比率滞后特征",
+      "description": "对每个数值聚合特征中的last和first列构造差值与比值，作为新特征",
+      "gain": "将LightGBM性能提升至超过原本LightGBM+CatBoost+XGB集成模型",
+      "essence": "利用时序首尾变化量，比单独last特征更丰富地刻画客户行为趋势"
+    },
+    {
+      "trick": "仅使用LightGBM单模型",
+      "description": "放弃原本的集成方案，基于lag特征单独训练LightGBM（DART）",
+      "gain": "减少计算复杂度，且性能更优",
+      "essence": "强特征比多模型混合更有效"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "Notebook未提及明显坑点，但需注意lag特征中的除法可能产生无穷值或NaN",
+      "why": "首值为0时除法无效",
+      "how_to_avoid": "填充或替换无穷/NaN值（如补0或均值）"
+    }
+  ],
+  "applicable_when": [
+    "每个实体有多条时间记录，且首尾记录具有业务含义",
+    "目标与实体长期行为变化趋势相关（如违约预测）",
+    "数据量大且需要降维到客户级别时"
+  ],
+  "not_applicable_when": [
+    "单时间点静态数据",
+    "时序记录间隔或长度差异极大导致首尾无意义",
+    "特征本身已包含变化率信息"
+  ]
+}

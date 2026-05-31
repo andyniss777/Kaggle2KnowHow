@@ -1,0 +1,109 @@
+{
+  "competition": "porto-seguro-safe-driver-prediction",
+  "kernel_ref": "xgb-classifier-upsampling-lb-0-283",
+  "scenario_tag": "汽车保险索赔预测，严重类别不平衡（正样本约3.6%），高维混合型特征（数值、二元、类别）",
+  "data_characteristics": {
+    "data_type": "单表",
+    "sample_size": "中（训练集约59万行）",
+    "imbalance_ratio": "约1:27（正样本占比3.6%）",
+    "feature_count": "原始特征57个，经过筛选和衍生后约59个"
+  },
+  "feature_strategies": [
+    {
+      "name": "预筛选重要特征",
+      "logic": "从原始57个特征中手动挑选34个（根据其他kernel的shadow重要性得分），并弃用calc类特征",
+      "why_it_works": "去除噪声特征，减少过拟合，提升模型泛化能力",
+      "importance": "high",
+      "code_snippet": "train_features = [\"ps_car_13\", \"ps_reg_03\", ...] # 34个特征"
+    },
+    {
+      "name": "交叉组合特征",
+      "logic": "将两个特征的值转为字符串后拼接，再用LabelEncoder编码为新特征",
+      "why_it_works": "捕捉特征间交互作用，增加线性不可分信息",
+      "importance": "medium",
+      "code_snippet": "trn_df[name1] = trn_df[f1].apply(lambda x: str(x)) + \"_\" + trn_df[f2].apply(lambda x: str(x))\nlbl = LabelEncoder()\nlbl.fit(list(trn_df[name1].values) + list(sub_df[name1].values))\ntrn_df[name1] = lbl.transform(list(trn_df[name1].values))"
+    },
+    {
+      "name": "目标编码（平滑+噪声）",
+      "logic": "对类别特征计算目标均值，用平滑公式（sigmoid）平衡类别均值与全局先验，并可选添加高斯噪声",
+      "why_it_works": "有效处理高基数类别，减少过拟合，保留监督信息",
+      "importance": "high",
+      "code_snippet": "averages = temp.groupby(by=trn_series.name)[target.name].agg(['mean','count'])\nsmoothing = 1/(1+np.exp(-(averages['count']-min_samples_leaf)/smoothing))\naverages[target.name] = prior*(1-smoothing) + averages['mean']*smoothing"
+    }
+  ],
+  "cv_strategy": {
+    "method": "StratifiedKFold",
+    "split_logic": "按目标变量分层抽样，保持各折中正负比例与全量一致",
+    "leakage_prevention": "仅在训练集内进行特征工程（如目标编码使用当前折训练数据）",
+    "n_folds": 5
+  },
+  "lgb_params": {
+    "final_params": {},
+    "tuning_order": [],
+    "most_sensitive_params": []
+  },
+  "xgb_params": {
+    "n_estimators": 200,
+    "max_depth": 4,
+    "objective": "binary:logistic",
+    "learning_rate": 0.1,
+    "subsample": 0.8,
+    "colsample_bytree": 0.8,
+    "eval_metric": "gini",
+    "custom_eval": "gini_xgb"
+  },
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "手动特征重要性预筛选",
+      "description": "参考其他kernel的shadow特征重要性得分，仅保留重要性较高的34个特征，丢弃calc类弱特征",
+      "gain": "减少噪声，提升模型稳定性",
+      "essence": "基于先验知识的特征选择"
+    },
+    {
+      "trick": "带平滑的目标编码",
+      "description": "使用Danielle Micci-Barreca论文中的平滑方法，对类别特征的目标均值进行贝叶斯收缩",
+      "gain": "减少高基数类别过拟合，提升泛化能力",
+      "essence": "正则化的条件概率估计"
+    },
+    {
+      "trick": "交叉组合特征并LabelEncode",
+      "description": "将两个特征拼接为字符串后编码，创造新特征",
+      "gain": "捕捉非线性交互，增加模型表达力",
+      "essence": "显式特征交互"
+    },
+    {
+      "trick": "自定义Gini评估指标",
+      "description": "实现归一化Gini系数作为早停和模型选择标准",
+      "gain": "与比赛评估指标一致，优化方向正确",
+      "essence": "业务指标导向的模型调优"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "目标编码在交叉验证中可能泄露未来信息",
+      "why": "若对整个训练集计算目标均值再用于交叉验证，则验证集信息被引入训练",
+      "how_to_avoid": "在每折内部重新计算目标编码，仅使用当前折训练数据"
+    },
+    {
+      "what": "LabelEncoder对测试集未见类别处理不当",
+      "why": "测试集可能包含训练集未出现的类别值",
+      "how_to_avoid": "使用pd.merge或preprocessing.LabelEncoder时先合并fit，缺失值用prior填充"
+    }
+  ],
+  "applicable_when": [
+    "严重不平衡的二分类问题",
+    "含有高基数类别特征的数据集",
+    "需要显式特征交互的场景",
+    "有足够的先验特征重要性参考时"
+  ],
+  "not_applicable_when": [
+    "特征之间独立性很强，交互贡献小时",
+    "样本量极小，目标编码易过拟合时",
+    "需要可解释性很强的模型时"
+  ]
+}

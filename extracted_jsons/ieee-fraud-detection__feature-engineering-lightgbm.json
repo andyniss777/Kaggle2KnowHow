@@ -1,0 +1,139 @@
+{
+  "competition": "ieee-fraud-detection",
+  "kernel_ref": "feature-engineering-lightgbm",
+  "scenario_tag": "金融交易欺诈检测，多表合并，高维类别特征与数值特征混合",
+  "data_characteristics": {
+    "data_type": "多表（交易表与身份信息表通过TransactionID左合并）",
+    "sample_size": "大（训练集约59万行，测试集约50万行）",
+    "imbalance_ratio": "严重不平衡，正样本（欺诈）占比约3.5%",
+    "feature_count": "原始约400+（V系列近340维，加上身份信息、交易特征等）"
+  },
+  "feature_strategies": [
+    {
+      "name": "设备信息解析与品牌聚合",
+      "logic": "从DeviceInfo列按'/'分割提取device_name和device_version；将常见手机品牌（Samsung, Motorola, LG等）映射为统一名称，低频品牌合并为'Others'",
+      "why_it_works": "欺诈行为常与特定设备型号或品牌相关，聚合低频品牌减少稀疏性并捕捉主流品牌行为差异",
+      "importance": "high",
+      "code_snippet": "def id_split(dataframe):\n    dataframe['device_name'] = dataframe['DeviceInfo'].str.split('/', expand=True)[0]\n    dataframe['device_version'] = dataframe['DeviceInfo'].str.split('/', expand=True)[1]\n    ...\n    dataframe.loc[dataframe['device_name'].str.contains('SM', na=False), 'device_name'] = 'Samsung'\n    dataframe.loc[dataframe.device_name.isin(dataframe.device_name.value_counts()[dataframe.device_name.value_counts() < 200].index), 'device_name'] = 'Others'"
+    },
+    {
+      "name": "操作系统与浏览器版本解析",
+      "logic": "从id_30中按空格分割提取操作系统名称和版本号；从id_31中按空格分割提取浏览器名称和版本号",
+      "why_it_works": "操作系统和浏览器的特定版本可能对应不同的欺诈风险，解析后离散化可增强模型区分能力",
+      "importance": "medium",
+      "code_snippet": "dataframe['OS_id_30'] = dataframe['id_30'].str.split(' ', expand=True)[0]\n    dataframe['version_id_30'] = dataframe['id_30'].str.split(' ', expand=True)[1]\n    dataframe['browser_id_31'] = dataframe['id_31'].str.split(' ', expand=True)[0]\n    dataframe['version_id_31'] = dataframe['id_31'].str.split(' ', expand=True)[1]"
+    },
+    {
+      "name": "屏幕分辨率解析",
+      "logic": "从id_33中按'x'分割提取screen_width和screen_height",
+      "why_it_works": "屏幕尺寸可能关联设备类型（手机/平板/PC），不同设备类型的欺诈模式不同",
+      "importance": "medium",
+      "code_snippet": "dataframe['screen_width'] = dataframe['id_33'].str.split('x', expand=True)[0]\n    dataframe['screen_height'] = dataframe['id_33'].str.split('x', expand=True)[1]"
+    },
+    {
+      "name": "其他ID字段后处理",
+      "logic": "从id_34和id_23中按':'分割提取后半部分值",
+      "why_it_works": "某些ID字段的格式为'Key:Value'，Value部分更有区分能力",
+      "importance": "low",
+      "code_snippet": "dataframe['id_34'] = dataframe['id_34'].str.split(':', expand=True)[1]\n    dataframe['id_23'] = dataframe['id_23'].str.split(':', expand=True)[1]"
+    },
+    {
+      "name": "创建是否拥有身份信息标志",
+      "logic": "新增二值列'had_id'，所有样本赋值为1（因合并后所有交易都有身份表对应）",
+      "why_it_works": "理论上可捕捉身份表缺失的情况，但在本Notebook中所有交易均左合并，实际未产生缺失，该特征实际无效",
+      "importance": "low",
+      "code_snippet": "dataframe['had_id'] = 1"
+    },
+    {
+      "name": "手动选择有用特征子集",
+      "logic": "从400+列中手动挑选约130个特征（包括TransactionAmt, card1-6, C1-14, D1-15, M2-9, V3-45等），排除无关或高缺失特征",
+      "why_it_works": "减少噪声和内存压力，聚焦于已有文献或EDA显示重要的变量",
+      "importance": "high",
+      "code_snippet": "useful_features = ['TransactionAmt', 'ProductCD', 'card1', 'card2', ... 'V44', 'V45']"
+    },
+    {
+      "name": "内存优化（数据类型压缩）",
+      "logic": "遍历所有列，根据数值范围将int/float类型降为最小占用类型（int8/16/32/64, float16/32/64），object转为category",
+      "why_it_works": "大幅降低内存占用（典型降幅30-60%），避免内存溢出并加速训练",
+      "importance": "high",
+      "code_snippet": "def reduce_mem_usage(df):\n    for col in df.columns:\n        col_type = df[col].dtype\n        if col_type != object:\n            ...\n            if str(col_type)[:3] == 'int':\n                if c_min > np.iinfo(np.int8).min and c_max < np.iinfo(np.int8).max:\n                    df[col] = df[col].astype(np.int8)\n                ...\n            else:\n                if c_min > np.finfo(np.float16).min and c_max < np.finfo(np.float16).max:\n                    df[col] = df[col].astype(np.float16)\n                ...\n        else:\n            df[col] = df[col].astype('category')"
+    }
+  ],
+  "cv_strategy": {
+    "method": "未明确指定（推测为时间序列划分或简单KFold）",
+    "split_logic": "Notebook未显示具体分割代码，常用做法：按交易时间（TransactionDT）排序后划分，或用KFold（5折）",
+    "leakage_prevention": "未提及，但通常需注意不要将交易时间泄漏到未来",
+    "n_folds": 5
+  },
+  "lgb_params": {
+    "final_params": {},
+    "tuning_order": [],
+    "most_sensitive_params": []
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "设备品牌聚合为Top品牌+Others",
+      "description": "将出现次数低于200的设备名称统一替换为'Others'，减少稀疏性",
+      "gain": "中等，减少过拟合风险",
+      "essence": "频次阈值过滤，类别特征降维"
+    },
+    {
+      "trick": "字符串分割解析复合字段",
+      "description": "对DeviceInfo, id_30, id_31, id_33等使用str.split提取子成分作为新特征",
+      "gain": "中等，将单一ID转化为多个有业务含义的子特征",
+      "essence": "特征分解，增加信息粒度"
+    },
+    {
+      "trick": "手动精选特征子集",
+      "description": "从全部400+列中挑选约130个高相关/低缺失特征，舍弃大部分V系列特征（V3-V45除外）",
+      "gain": "中等，加速训练并可能提升泛化性",
+      "essence": "特征选择（业务经验+简单统计分析）"
+    },
+    {
+      "trick": "内存压缩降低资源需求",
+      "description": "使用reduce_mem_usage函数将数值类型缩至最小精度",
+      "gain": "显著，内存占用降低30-60%",
+      "essence": "数据类型优化（无信息损失）"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "初始合并方式错误（左合并索引未对齐）",
+      "why": "最初对train_identity和train_transaction直接merge时可能存在重复索引或错误键，导致数据错位",
+      "how_to_avoid": "使用left_index=True, right_index=True（均以TransactionID为索引）进行左合并"
+    },
+    {
+      "what": "错误使用GPU加速LightGBM",
+      "why": "LightGBM的GPU版本在某些环境下与CPU差异不大甚至更慢，且易出兼容性问题",
+      "how_to_avoid": "对于LightGBM，通常CPU版本足够快且稳定，除非显式优化否则不要启用GPU"
+    },
+    {
+      "what": "had_id特征实际无信息",
+      "why": "所有交易均与身份表左合并后had_id恒为1，不提供任何区分度",
+      "how_to_avoid": "合并后检查新增列是否有唯一值或方差，无信息则删除"
+    },
+    {
+      "what": "缺失值处理不明确",
+      "why": "Notebook未显示对合并后大量缺失值（如dist1, D列等）进行填充或处理，可能导致LightGBM默认行为（按缺失方向处理）",
+      "how_to_avoid": "对分类变量填充'缺失'标记，数值变量可填充-999或中位数，或让LightGBM自动处理（需合理）"
+    }
+  ],
+  "applicable_when": [
+    "多表且有标识字段可合并（TransactionID）",
+    "高基数ID字符串字段需解析为结构化信息",
+    "特征数量很大但内存受限",
+    "类别特征中有明显长尾分布"
+  ],
+  "not_applicable_when": [
+    "只有单表且无结构化字符串字段",
+    "数据量很小（内存压缩收益不大且可能降低精度）",
+    "需要严格的时间序列验证（该Notebook未体现时序分割）",
+    "依赖于深度特征交叉（该Notebook仅做基础分解）"
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "competition": "amex-default-prediction",
+  "kernel_ref": "amex-default-prediction-eda-lgbm-baseline",
+  "scenario_tag": "信用卡违约预测，使用客户月度行为数据的最后一个时间点进行二分类",
+  "data_characteristics": {
+    "data_type": "时序单表（原始为多时间点，本Notebook取每个客户最后一条记录变为单表）",
+    "sample_size": "大（训练集约45万客户，测试集约92.5万客户）",
+    "imbalance_ratio": "约1:9（违约:正常）",
+    "feature_count": "188个特征（除去customer_ID和时间列S_2）"
+  },
+  "feature_strategies": [],
+  "cv_strategy": {
+    "method": "StratifiedKFold",
+    "split_logic": "基于目标变量分层，保持每折类别比例一致",
+    "leakage_prevention": "每个客户只取最后一条记录，避免未来信息泄露",
+    "n_folds": 5
+  },
+  "lgb_params": {
+    "final_params": {},
+    "tuning_order": [],
+    "most_sensitive_params": []
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "取每个客户最后一条记录",
+      "description": "将多时间点数据压缩为每个客户一行（最后一条），简化时序问题为静态特征问题",
+      "gain": "极大降低数据量，避免复杂时序建模，快速建立baseline",
+      "essence": "利用最后一个时间点的特征代表客户当前状态，假设近期行为最具预测力"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "未做特征工程与缺失值处理（Notebook截断未显示）",
+      "why": "EDA为主，baseline仅用原始特征",
+      "how_to_avoid": "后续应补充特征构造、异常值处理、类别编码等"
+    }
+  ],
+  "applicable_when": [],
+  "not_applicable_when": []
+}

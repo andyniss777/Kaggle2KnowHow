@@ -1,0 +1,122 @@
+[
+  {
+    "ref": "vikazrajpurohit/jane-street-1st-on-leaderboard-notebook",
+    "title": "Jane Street 1st on LeaderBoard  Notebook",
+    "votes": 145,
+    "source": "priority"
+  },
+  {
+    "ref": "glongpan/pytorch-bottleneck-mlp-solution",
+    "title": "⚡Pytorch 🔥Bottleneck+MLP🔥Solution",
+    "votes": 89,
+    "source": "priority"
+  },
+  {
+    "ref": "code1110/janestreet-nn-xgb-ensemble",
+    "title": "[janestreet] NN+XGB ensemble",
+    "votes": 294,
+    "source": "priority"
+  },
+  {
+    "ref": "leejingwan/own-jane-street-with-keras-nn-ensemble-date85",
+    "title": "OWN Jane Street with Keras NN Ensemble(date85)",
+    "votes": 101,
+    "source": "priority"
+  },
+  {
+    "ref": "carlmcbrideellis/jane-street-eda-of-day-0-and-feature-importance",
+    "title": "Jane Street: EDA of day 0 and feature importance",
+    "votes": 1767,
+    "source": "votes"
+  },
+  {
+    "ref": "aimind/bottleneck-encoder-mlp-keras-tuner-8601c5",
+    "title": " Bottleneck encoder + MLP + Keras Tuner 8601c5",
+    "votes": 1566,
+    "source": "votes"
+  },
+  {
+    "ref": "hamditarek/market-prediction-xgboost-with-gpu-fit-in-1min",
+    "title": "Market Prediction: XGBoost with GPU (Fit in 1min)",
+    "votes": 1482,
+    "source": "votes"
+  },
+  {
+    "ref": "gogo827jz/jane-street-neural-network-starter",
+    "title": "Jane Street: Neural Network Starter",
+    "votes": 1073,
+    "source": "votes"
+  },
+  {
+    "ref": "gogo827jz/jane-street-supervised-autoencoder-mlp",
+    "title": "Jane Street: Supervised Autoencoder MLP",
+    "votes": 1010,
+    "source": "votes"
+  },
+  {
+    "ref": "a763337092/blending-tensorflow-and-pytorch",
+    "title": "Blending tensorflow and pytorch🔥🔥🔥",
+    "votes": 973,
+    "source": "votes"
+  },
+  {
+    "ref": "tarlannazarov/own-jane-street-with-keras-nn",
+    "title": "OWN Jane Street with Keras NN",
+    "votes": 909,
+    "source": "votes"
+  },
+  {
+    "ref": "snippsy/bottleneck-encoder-mlp-keras-tuner",
+    "title": " Bottleneck encoder + MLP + Keras Tuner",
+    "votes": 723,
+    "source": "votes"
+  },
+  {
+    "ref": "code1110/jane-street-with-keras-nn-overfit",
+    "title": "Jane Street with Keras NN overfit",
+    "votes": 717,
+    "source": "votes"
+  },
+  {
+    "ref": "mouafekmk/simple-pytorch-tensorflow-mlp",
+    "title": "Simple Pytorch Tensorflow MLP",
+    "votes": 561,
+    "source": "votes"
+  },
+  {
+    "ref": "muhammadmelsherbini/jane-street-extensive-eda-pca-starter",
+    "title": "Jane_street_Extensive_EDA & PCA starter 📊⚡",
+    "votes": 559,
+    "source": "votes"
+  },
+  {
+    "ref": "sapthrishi007/pytorch-embeddingsnn-resnet-tensorflow",
+    "title": "Pytorch-embeddingsNN + Resnet + Tensorflow",
+    "votes": 517,
+    "source": "votes"
+  },
+  {
+    "ref": "odins0n/exploring-time-series-plots-beginners-guide",
+    "title": "📈Exploring Time Series plots: Beginners Guide📈",
+    "votes": 484,
+    "source": "votes"
+  },
+  {
+    "ref": "sagarjiyani/blending-tensorflow-pytorch-th-0-4914",
+    "title": "Blending TensorFlow + PyTorch (th=0.4914)",
+    "votes": 460,
+    "source": "votes"
+  },
+  {
+    "ref": "marketneutral/purged-time-series-cv-xgboost-optuna",
+    "title": "Purged Time Series CV, XGBoost, Optuna 🔪📆",
+    "votes": 447,
+    "source": "votes"
+  },
+  {
+    "ref": "gogo827jz/jane-street-ffill-xgboost-purgedtimeseriescv",
+    "title": "Jane Street: FFill XGBoost PurgedTimeSeriesCV",
+    "votes": 403,
+    "source": "votes"
+  }
+]

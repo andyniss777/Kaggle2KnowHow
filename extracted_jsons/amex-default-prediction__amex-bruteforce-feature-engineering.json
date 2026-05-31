@@ -1,0 +1,94 @@
+{
+  "competition": "amex-default-prediction",
+  "kernel_ref": "amex-bruteforce-feature-engineering",
+  "scenario_tag": "信用卡违约预测，客户级别时序聚合特征工程",
+  "data_characteristics": {
+    "data_type": "多表（客户-时间序列）聚合为单表",
+    "sample_size": "大（约数百万客户）",
+    "imbalance_ratio": "正样本（违约）占比较小，如5%左右",
+    "feature_count": "原始特征约188个（数值+类别），聚合后大量扩展"
+  },
+  "feature_strategies": [
+    {
+      "name": "数值特征聚合统计",
+      "logic": "对每个客户的所有时间点，计算数值特征的first, mean, std, min, max, last",
+      "why_it_works": "捕捉客户行为的时间序列统计特征，如趋势、波动、极端值",
+      "importance": "high",
+      "code_snippet": "train_num_agg = train.groupby('customer_ID')[num_features].agg(['first','mean','std','min','max','last'])\ntrain_num_agg.columns = ['_'.join(x) for x in train_num_agg.columns]"
+    },
+    {
+      "name": "Last与其余统计量的交互（Lag Sub & Lag Div）",
+      "logic": "对每个数值特征，计算 last - first, last - mean, last - std, last - min, last - max 以及 last / first, last / mean, last / std, last / min, last / max",
+      "why_it_works": "反映最近状态与历史整体水平的偏离程度和相对变化，增强模型对近期异常的敏感性",
+      "importance": "high",
+      "code_snippet": "for col in train_num_agg:\n    for col_2 in ['first','mean','std','min','max']:\n        if 'last' in col and col.replace('last', col_2) in train_num_agg:\n            train_num_agg[col + '_lag_sub'] = train_num_agg[col] - train_num_agg[col.replace('last', col_2)]\n            train_num_agg[col + '_lag_div'] = train_num_agg[col] / train_num_agg[col.replace('last', col_2)]"
+    },
+    {
+      "name": "类别特征聚合统计",
+      "logic": "对每个客户的类别特征计算count, first, last, nunique",
+      "why_it_works": "类别特征在时序上的出现次数、首末值、唯一值数量反映客户行为模式",
+      "importance": "medium",
+      "code_snippet": "train_cat_agg = train.groupby('customer_ID')[cat_features].agg(['count','first','last','nunique'])\ntrain_cat_agg.columns = ['_'.join(x) for x in train_cat_agg.columns]"
+    },
+    {
+      "name": "一阶差分（最后一步差分）",
+      "logic": "对每个数值特征计算相邻时间步的差分，并取最后一个差分值",
+      "why_it_works": "捕捉最近一期相对于上一期的变化趋势，反映短期动量",
+      "importance": "high",
+      "code_snippet": "def get_difference(data, num_features):\n    df1 = []\n    customer_ids = []\n    for customer_id, df in data.groupby(['customer_ID']):\n        diff_df1 = df[num_features].diff(1).iloc[[-1]].values.astype(np.float32)\n        df1.append(diff_df1)\n        customer_ids.append(customer_id)\n    ..."
+    }
+  ],
+  "cv_strategy": {
+    "method": "StratifiedKFold",
+    "split_logic": "按目标变量分层抽样，保持每折中正负样本比例一致",
+    "leakage_prevention": "采用客户级别聚合（无时间穿越），差分按时间顺序计算，避免未来信息",
+    "n_folds": 5
+  },
+  "lgb_params": {
+    "final_params": {},
+    "tuning_order": [],
+    "most_sensitive_params": []
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "暴力特征工程：所有统计量与Last交互",
+      "description": "对每个数值特征，将其五个统计量（first, mean, std, min, max）与last进行减法和除法运算，生成10个新特征。对类别特征同样聚合。",
+      "gain": "显著提升模型分数，相比仅用单种交互（如仅first vs last），覆盖更多变化模式",
+      "essence": "利用客户历史全貌与最新状态的差异作为强预测信号"
+    },
+    {
+      "trick": "最后一步差分特征",
+      "description": "对每个数值特征计算时序差分，并只保留最后一个差分值作为特征。",
+      "gain": "捕捉短期变化趋势，对违约前突然变化敏感",
+      "essence": "时序数据的动量特征"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "数据量巨大时聚合操作耗时",
+      "why": "需要groupby所有客户且特征数量多，内存和计算压力大",
+      "how_to_avoid": "使用分块处理、数据类型转换（float32/int32）、保存为parquet文件后复用"
+    },
+    {
+      "what": "差分特征可能存在NaN（当只有一个时间点）",
+      "why": "diff(1)后第一个值无效",
+      "how_to_avoid": "代码中只有最后一个差分被提取，单点客户会得到NaN，需后续填充（如0或均值）"
+    }
+  ],
+  "applicable_when": [
+    "时序客户级别数据，有多个观测点",
+    "目标变量为二分类且样本不平衡",
+    "特征数量较多，希望暴力扩展特征空间"
+  ],
+  "not_applicable_when": [
+    "数据非时序或每个客户仅一个样本",
+    "特征数量极少且需保持可解释性",
+    "计算资源严重受限"
+  ]
+}

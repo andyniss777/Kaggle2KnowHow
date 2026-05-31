@@ -1,0 +1,65 @@
+project:
+  name: quickstart_demo
+  output_dir: ../../output
+
+task: 个人信贷违约预测，关注 OOT 稳定性、时间泛化和可解释 baseline
+
+scenario:
+  scenario_name: personal_credit_default
+
+kaggle:
+  case_domain: credit_risk
+  top_k_cases: 5
+
+data:
+  train_path: ./data/demo_train.csv
+  data_format: csv
+  id_columns:
+    - user_id
+  label_column: label
+  tag_column: tag
+  segment_column: user_type
+  time_column: mon
+  feature_columns:
+    - age
+    - income
+    - credit_limit
+    - util_ratio
+    - delinquency_3m
+    - spend_30d
+    - repay_ratio
+    - risk_score
+
+modeling:
+  objective: binary
+  metric: auc
+  phase1:
+    enabled: true
+    gap_weight: 0.5
+    max_combinations: 8
+    search_space:
+      num_leaves: [5, 15]
+      max_depth: [3, 5]
+      learning_rate: [0.02, 0.05]
+      min_data_in_leaf: [50]
+  phase2:
+    enabled: true
+    nfold: 3
+    stratified: true
+    eval_min_samples: 50
+  params:
+    boosting_type: gbdt
+    objective: binary
+    metric: auc
+    nthread: 4
+  num_boost_round: 100
+  early_stopping_rounds: 20
+
+selection:
+  min_iv: 0.0
+  max_psi: 0.3
+  min_ks: 0.0
+  min_samples: 50
+  min_label_uniques: 2
+
+human_in_loop: false

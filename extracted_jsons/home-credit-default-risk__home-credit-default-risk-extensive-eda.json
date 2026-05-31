@@ -1,0 +1,20 @@
+{
+  "competition": "home-credit-default-risk",
+  "kernel_ref": "home-credit-default-risk-extensive-eda",
+  "scenario_tag": "预测借贷申请人是否会违约，基于客户历史信贷数据",
+  "data_characteristics": {
+    "data_type": "多表",
+    "sample_size": "中",
+    "imbalance_ratio": "高度不平衡（约92%正常还款，8%违约）",
+    "feature_count": "约122个原始特征（application_train）"
+  },
+  "feature_strategies": [],
+  "cv_strategy": null,
+  "lgb_params": null,
+  "xgb_params": null,
+  "ensemble": null,
+  "key_tricks": [],
+  "pitfalls": [],
+  "applicable_when": [],
+  "not_applicable_when": []
+}

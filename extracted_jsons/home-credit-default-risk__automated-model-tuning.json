@@ -1,0 +1,60 @@
+{
+  "competition": "home-credit-default-risk",
+  "kernel_ref": "automated-model-tuning",
+  "scenario_tag": "基于Hyperopt贝叶斯优化的梯度提升机超参数自动调优",
+  "data_characteristics": {
+    "data_type": "多表（application, bureau, previous等，经特征工程后合并为单表）",
+    "sample_size": "中（约30万）",
+    "imbalance_ratio": "正负样本比例约1:10",
+    "feature_count": "数百（经过手动与自动特征工程）"
+  },
+  "feature_strategies": [],
+  "cv_strategy": {
+    "method": "K折交叉验证",
+    "split_logic": "随机分层划分，保持类别分布",
+    "leakage_prevention": "仅基于训练集进行特征工程与参数调优，避免使用测试集信息",
+    "n_folds": 5
+  },
+  "lgb_params": {
+    "final_params": {},
+    "tuning_order": [],
+    "most_sensitive_params": []
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "贝叶斯优化替代网格/随机搜索",
+      "description": "使用Hyperopt的Tree Parzen Estimator算法构建代理函数，根据历史评估结果选择下一组超参数，重点关注表现好的区域",
+      "gain": "显著减少评估次数，同等时间/资源下找到更优参数",
+      "essence": "利用概率代理模型进行智能探索与利用"
+    },
+    {
+      "trick": "定义目标函数为最小化负的交叉验证分数",
+      "description": "目标函数接收超参数，训练模型并返回负的AUC或logloss，以便优化算法最小化",
+      "gain": "符合优化算法惯例，可直接使用Hyperopt内置的树结构Parzen估计器",
+      "essence": "将最大化问题转化为最小化问题"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "贝叶斯优化依赖初始随机采样，结果可能不稳定",
+      "why": "代理模型的初始先验基于少量样本，若初始点不佳可能收敛到局部最优",
+      "how_to_avoid": "增加初始随机探索次数（例如设置rseed或多轮不同随机种子）或结合少量网格搜索初始化"
+    }
+  ],
+  "applicable_when": [
+    "超参数搜索空间较大，手动调优效率低",
+    "模型训练时间较长，每次评估成本高",
+    "希望自动化、有指导地搜索最优参数"
+  ],
+  "not_applicable_when": [
+    "超参数数量极少（如<=2），直接网格搜索即可",
+    "评估函数极快（秒级），贝叶斯优化带来的智能开销不划算",
+    "需要非常确定性、可复现的调优流程（贝叶斯优化引入随机性）"
+  ]
+}

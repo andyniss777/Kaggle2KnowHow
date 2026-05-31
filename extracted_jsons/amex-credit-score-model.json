@@ -1,0 +1,94 @@
+{
+  "competition": "new_kaggle",
+  "kernel_ref": "amex-credit-score-model",
+  "scenario_tag": "个人信贷违约二分类预测（负类下采样5%）",
+  "data_characteristics": {
+    "data_type": "时序（多statement日期），处理为单表（每客户最新记录）",
+    "sample_size": "大（训练集百万级）",
+    "imbalance_ratio": "训练集负类（0）占5%，正类（1）占95%（负类被下采样）",
+    "feature_count": "约200个（D_*, S_*, P_*, B_*, R_*系列，含11个分类特征）",
+    "target_type": "分类（二分类：违约=1，非违约=0）"
+  },
+  "feature_strategies": [
+    {
+      "name": "最新报表特征提取",
+      "logic": "对每个customer_ID，按statement日期排序，取最后一条记录作为该客户的特征，去除日期和ID列",
+      "why_it_works": "预测目标是基于最新报表后18个月内的违约情况，最新报表最能反映当前信用状态",
+      "importance": "high",
+      "code_snippet": "train_df = train_df.groupby('customer_ID').tail(1).reset_index(drop=True)"
+    },
+    {
+      "name": "基于IV的特征选择",
+      "logic": "使用optbinning库对每个特征进行最优分箱（数值型或分类型），计算信息值（IV），根据IV值筛选高重要性特征",
+      "why_it_works": "IV衡量特征对二分类目标的区分能力，在信贷风控中广泛用于变量筛选，避免噪声特征",
+      "importance": "high",
+      "code_snippet": "for col in train_cols:\n    if col in cat_cols:\n        optb = optbinning.OptimalBinning(dtype='categorical')\n    else:\n        optb = optbinning.OptimalBinning(dtype='numerical')\n    optb.fit(train_df[col], train_df['target'])\n    binning_table = optb.binning_table\n    binning_table.build()\n    iv_score_dict[col] = binning_table.iv"
+    }
+  ],
+  "cv_strategy": {
+    "method": "未在notebook中明确指定",
+    "split_logic": "无",
+    "leakage_prevention": "无（但已通过取最新记录避免时序穿越）",
+    "n_folds": null
+  },
+  "lgb_params": {
+    "final_params": {},
+    "tuning_order": [],
+    "most_sensitive_params": []
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "WOE/IV特征选择",
+      "description": "利用OptimalBinning自动分箱并计算WOE和IV，筛选强预测力特征",
+      "gain": "减少特征维度，提升模型稳定性和可解释性",
+      "essence": "将连续变量离散化并评估与目标变量的单调关系"
+    },
+    {
+      "trick": "使用客户最新报表而非全量时序",
+      "description": "每个客户有多个statement日期，仅取最后一条记录作为特征，避免未来信息泄露并减少数据量",
+      "gain": "简化建模，防止时间穿越，符合预测窗口定义",
+      "essence": "预测目标基于最新报表后的表现，最新报表最相关"
+    },
+    {
+      "trick": "负类下采样与权重调整",
+      "description": "训练集负类被下采样至5%，评分时负类样本权重乘以20（即1/0.05）",
+      "gain": "缓解类别不平衡对模型的影响，使模型关注少数类",
+      "essence": "通过样本加权使损失函数对负类错误惩罚增大"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "忽略时序结构可能导致未来信息泄露",
+      "why": "每个客户有多个statement，若使用所有记录而不区分时间，可能用未来数据预测过去",
+      "how_to_avoid": "确保训练和测试时间不重叠，只使用最新statement或采用时间窗分割"
+    },
+    {
+      "what": "直接使用下采样后的训练集而不调整权重会导致预测概率偏移",
+      "why": "训练集类别比例与真实分布不同，模型输出的概率需校准",
+      "how_to_avoid": "在交叉验证和最终评估中使用样本权重（weight=20 for negative class），或对预测概率进行校准"
+    },
+    {
+      "what": "IV选择特征可能忽略交互作用",
+      "why": "IV只衡量单变量与目标的关系，无法捕捉特征组合信息",
+      "how_to_avoid": "结合其他特征选择方法（如L1正则化、树模型特征重要性）进行二次筛选"
+    }
+  ],
+  "applicable_when": [
+    "信贷风控场景中需要预测客户违约概率",
+    "数据包含时间序列且每个客户有多个时间点记录",
+    "特征维度高且需要可解释性强的方法（IV/WOE）",
+    "类别不平衡且业务关注少数类（违约）"
+  ],
+  "not_applicable_when": [
+    "数据非时序或无客户多期记录",
+    "需要实时在线推理且计算资源有限（OptimalBinning计算较重）",
+    "目标变量不是二分类或不需要可解释性",
+    "数据量极小（IV分箱可能不稳定）"
+  ]
+}

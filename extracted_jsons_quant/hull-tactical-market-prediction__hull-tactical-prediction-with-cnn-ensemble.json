@@ -1,0 +1,101 @@
+{
+  "competition": "hull-tactical-market-prediction",
+  "kernel_ref": "hull-tactical-prediction-with-cnn-ensemble",
+  "task_type": "allocation",
+  "market_scope": "single_asset",
+  "data_characteristics": {
+    "frequency": "mixed",
+    "data_type": "order_book",
+    "online_constraint": "code_competition",
+    "sample_weight_used": true
+  },
+  "feature_strategies": [
+    {
+      "name": "rolling",
+      "logic": "Notebook 中明确出现 rolling 相关特征或处理逻辑。",
+      "why_it_works": "该类特征直接对应量化交易中的时序、截面或微观结构信号。",
+      "scope": "time_series",
+      "code_snippet": "    \"\"\"Creates rolling, EWM, and interaction features for all given feature columns.\"\"\"\n    windows = [5, 10, 20]\n    spans = [5, 10, 20]\n    exprs = []\n\n    for col_name in feature_cols:"
+    },
+    {
+      "name": "volatility",
+      "logic": "Notebook 中明确出现 volatility 相关特征或处理逻辑。",
+      "why_it_works": "该类特征直接对应量化交易中的时序、截面或微观结构信号。",
+      "scope": "time_series",
+      "code_snippet": "    volatility = np.std(recent_returns) if len(recent_returns) > 1 else 0.01\n    volatility = max(volatility, 0.01)\n    \n    signal = np.clip(raw_pred * config.signal_multiplier, config.min_signal, config.max_signal)\n    allocation = np.clip(signal / (volatility * config.vol_scaling), config.min_signal, config.max_signal)\n    "
+    },
+    {
+      "name": "feature",
+      "logic": "Notebook 中明确出现 feature 相关特征或处理逻辑。",
+      "why_it_works": "该类特征直接对应量化交易中的时序、截面或微观结构信号。",
+      "scope": "cross_section",
+      "code_snippet": "1.  **Advanced Feature Engineering**: A rich set of features is created, including technical indicators for all base features and non-linear interaction terms.\n2.  **Deep Learning Feature Extraction**: Convolutional Neural Networks (CNNs) are used to automatically extract complex temporal patterns from raw time-series sequences.\n3.  **Triple Model Ensemble**: The final prediction is a weighted average of three distinct models, a strategy proven to be highly effective in competitive machine learning:\n    -   **LightGBM & XGBoost**: Two powerful gradient boosting models trained on the full, comb"
+    },
+    {
+      "name": "target",
+      "logic": "Notebook 中明确出现 target 相关特征或处理逻辑。",
+      "why_it_works": "该类特征直接对应量化交易中的时序、截面或微观结构信号。",
+      "scope": "time_series",
+      "code_snippet": "df = df.with_columns(pl.col('forward_returns').alias('Target'))\n\nif config.max_train_rows:\n    df = df.tail(config.max_train_rows)\n\nprint(f\"Data loading and preprocessing complete. Training on {len(df)} rows.\")"
+    },
+    {
+      "name": "weight",
+      "logic": "Notebook 中明确出现 weight 相关特征或处理逻辑。",
+      "why_it_works": "该类特征直接对应量化交易中的时序、截面或微观结构信号。",
+      "scope": "time_series",
+      "code_snippet": "3.  **Triple Model Ensemble**: The final prediction is a weighted average of three distinct models, a strategy proven to be highly effective in competitive machine learning:\n    -   **LightGBM & XGBoost**: Two powerful gradient boosting models trained on the full, combined feature set (technical indicators + interactions + CNN features).\n    -   **ElasticNet**: A robust linear model trained on only the core base features to provide a diversified, stable signal.\n\nThis combination of deep feature engineering and model diversity is designed to maximize predictive accuracy and robustness.\n"
+    }
+  ],
+  "validation_strategy": {
+    "method": "holdout",
+    "split_logic": "从 notebook 文本中检测到时序/折数关键词，推断为时间序列或分折验证。",
+    "leakage_prevention": "优先保留 purged/embargo/time split 等做法；未检测到时标记为需人工复核。",
+    "metric_alignment": "依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。"
+  },
+  "modeling": {
+    "models": [
+      "LightGBM",
+      "XGBoost"
+    ],
+    "objective": "基于 allocation 任务的 notebook 启发式推断目标。",
+    "sample_weight_handling": "检测到 weight 相关字段",
+    "post_processing": [
+      "thresholding",
+      "clipping",
+      "ensemble blending"
+    ]
+  },
+  "ensemble": {
+    "method": "ensemble",
+    "why": "Notebook 文本中出现 ensemble/blend 或多模型关键词。",
+    "execution_layer": "prediction blending"
+  },
+  "execution_constraints": [
+    "notebook_runtime_limit",
+    "competition_runtime_limit"
+  ],
+  "key_tricks": [
+    {
+      "trick": "heuristic_keyword_summary",
+      "description": "从 notebook 文本中提取高频建模关键词并转成结构化摘要。",
+      "gain": "在无 API key 环境下仍可继续构建基础知识库。",
+      "essence": "先保留可验证的显式信息，再由后续汇总阶段做共性抽象。"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "当前结果来自本地启发式抽取而非 LLM 深度理解。",
+      "why": "环境中缺少 API 认证，无法调用远端模型做语义提炼。",
+      "how_to_avoid": "补齐 API key 后重跑 analyze_quant.py 获得更高质量抽取。"
+    }
+  ],
+  "applicable_when": [
+    "需要离线先构建基础结构化知识库",
+    "需要快速统计 notebook 中显式出现的模型/验证/特征关键词"
+  ],
+  "not_applicable_when": [
+    "需要精细归纳复杂代码隐含逻辑",
+    "需要高质量自然语言提炼和方法抽象"
+  ],
+  "extraction_mode": "heuristic"
+}

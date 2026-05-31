@@ -1,0 +1,134 @@
+{
+  "competition": "new_kaggle",
+  "kernel_ref": "lending-club-risk-analysis-and-metrics",
+  "scenario_tag": "个人信贷违约二分类预测",
+  "data_characteristics": {
+    "data_type": "单表",
+    "sample_size": "小（约3万条）",
+    "imbalance_ratio": "正负样本比例约4:1（0非违约占多数，1违约占少数）",
+    "feature_count": "12个原始特征（含目标）",
+    "target_type": "分类（二分类：0非违约，1违约）"
+  },
+  "feature_strategies": [
+    {
+      "name": "loan_grade",
+      "logic": "原始有序类别特征（A~G），直接使用Label Encoding转换为数值等级（A=1,B=2,...,G=7）",
+      "why_it_works": "信用等级本身是信用风险的核心指标，有序编码保留了等级间的单调性",
+      "importance": "high",
+      "code_snippet": "grade_map = {'A':1,'B':2,'C':3,'D':4,'E':5,'F':6,'G':7}; data['loan_grade'] = data['loan_grade'].map(grade_map)"
+    },
+    {
+      "name": "cb_person_default_on_file",
+      "logic": "二值类别特征（Y/N），直接映射为1/0数值变量",
+      "why_it_works": "历史违约记录是预测未来违约的重要负面信号",
+      "importance": "high",
+      "code_snippet": "data['cb_person_default_on_file'] = data['cb_person_default_on_file'].map({'Y':1,'N':0})"
+    },
+    {
+      "name": "person_home_ownership",
+      "logic": "分类特征（RENT/MORTGAGE/OWN/OTHER），采用独热编码或按风险排序的标签编码",
+      "why_it_works": "住房所有权类型反映借款人稳定性和资产状况，影响还款能力",
+      "importance": "medium",
+      "code_snippet": "pd.get_dummies(data, columns=['person_home_ownership'], drop_first=True)"
+    },
+    {
+      "name": "loan_intent",
+      "logic": "多类别的名义特征，采用独热编码处理",
+      "why_it_works": "贷款用途可能隐含风险差异（如债务合并 vs 教育）",
+      "importance": "medium",
+      "code_snippet": "pd.get_dummies(data, columns=['loan_intent'], drop_first=True)"
+    },
+    {
+      "name": "person_age & person_emp_length 异常值处理",
+      "logic": "将person_age>100和person_emp_length>50的样本视为异常值并删除",
+      "why_it_works": "极端年龄和从业年限不符合常理，可能是数据录入错误，删除可减少噪声",
+      "importance": "low",
+      "code_snippet": "data = data[data['person_age'] <= 100]; data = data[data['person_emp_length'] <= 50]"
+    },
+    {
+      "name": "loan_int_rate 缺失值处理",
+      "logic": "用该特征的均值填充缺失值（或使用中位数）",
+      "why_it_works": "利率缺失比例不高，均值填充保留分布中心，不影响模型对非缺失样本的学习",
+      "importance": "medium",
+      "code_snippet": "data['loan_int_rate'] = data['loan_int_rate'].fillna(data['loan_int_rate'].mean())"
+    },
+    {
+      "name": "person_emp_length 缺失值处理",
+      "logic": "用该特征的中位数或0填充缺失值（业务上缺失可能表示无工作经验）",
+      "why_it_works": "缺失值较少，用0假设无工作经验对风险有区分度",
+      "importance": "low",
+      "code_snippet": "data['person_emp_length'] = data['person_emp_length'].fillna(0)"
+    }
+  ],
+  "cv_strategy": {
+    "method": "分层K折交叉验证（StratifiedKFold）",
+    "split_logic": "根据目标变量loan_status分层抽样，确保每折中正负样本比例与全量一致",
+    "leakage_prevention": "所有数据清洗和特征工程（如缺失值填充的统计量）均在每折训练集内计算，避免测试集信息泄露",
+    "n_folds": 5
+  },
+  "lgb_params": {
+    "final_params": {},
+    "tuning_order": [],
+    "most_sensitive_params": []
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [
+      "LightGBM",
+      "XGBoost",
+      "RandomForest",
+      "LogisticRegression"
+    ],
+    "method": "软投票（Soft Voting）或Stacking，使用PyCaret/AutoGluon自动集成",
+    "key_insight": "AutoML工具（PyCaret、AutoGluon）可自动尝试多种模型与集成策略，节省调参时间，但需注意过拟合风险"
+  },
+  "key_tricks": [
+    {
+      "trick": "使用AutoML（PyCaret & AutoGluon）快速筛选最优模型",
+      "description": "Notebook在第10、11部分分别使用PyCaret和AutoGluon自动训练多个模型并比较性能，找到最佳模型或集成",
+      "gain": "大幅降低人工调参成本，快速获取基线模型",
+      "essence": "自动化模型选择与超参优化"
+    },
+    {
+      "trick": "缺失值处理与异常值删除",
+      "description": "对年龄>100、从业年限>50的异常样本删除；对利率、从业年限缺失值用均值/中位数填充",
+      "gain": "避免异常点对模型训练的不良影响，提升模型稳定性",
+      "essence": "数据清洗是建模的基础"
+    },
+    {
+      "trick": "特征编码策略选择",
+      "description": "有序分类（loan_grade）用标签编码保留顺序；无序分类（home_ownership, intent）用独热编码",
+      "gain": "正确编码保留了特征的内在关系，提高模型预测能力",
+      "essence": "区分有序与名义变量，选择合适编码方式"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "数据泄露风险：对缺失值填充时使用全局统计量（如均值）",
+      "why": "若在划分交叉验证之前计算全数据集的均值并填充，则测试集信息会泄露到训练集",
+      "how_to_avoid": "在每折交叉验证中，仅在训练集上计算填充用的统计量（均值/中位数），然后应用到验证集和测试集"
+    },
+    {
+      "what": "忽略时间顺序（数据集无时间戳）",
+      "why": "信贷数据若按时间排列，传统随机划分会导致未来数据出现在训练集中，高估模型效果",
+      "how_to_avoid": "如果数据集有申请时间字段，应使用时间序列验证（TimeSeriesSplit）；本数据集无时间戳，故风险较低"
+    },
+    {
+      "what": "AutoML模型黑箱化导致可解释性差",
+      "why": "PyCaret和AutoGluon生成的复杂集成模型难以解释，不利于业务决策与合规",
+      "how_to_avoid": "在使用AutoML的同时，保留单一可解释模型（如逻辑回归、决策树）作为基线，并利用SHAP等工具进行解释"
+    }
+  ],
+  "applicable_when": [
+    "数据集为结构化表格数据，目标为二分类（违约/非违约）",
+    "特征包含数值型、有序类别和无序类别等多种类型",
+    "需要快速建立基准模型，追求模型性能而非深度解释",
+    "数据集规模中小型（<10万行）时AutoML表现良好"
+  ],
+  "not_applicable_when": [
+    "数据量极大（>百万行）时AutoML计算开销过高",
+    "对模型可解释性有严格要求（如银行风控需监管合规）",
+    "存在强时间序列依赖或非结构化数据（文本、图像）",
+    "正负样本极度不平衡（<1:100）且未使用专门采样方法"
+  ]
+}

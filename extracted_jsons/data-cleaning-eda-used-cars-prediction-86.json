@@ -1,0 +1,114 @@
+{
+  "competition": "new_kaggle",
+  "kernel_ref": "data-cleaning-eda-used-cars-prediction-86",
+  "scenario_tag": "二手车价格回归",
+  "data_characteristics": {
+    "data_type": "单表",
+    "sample_size": "大（原始数据约42万条，清洗后约39万条）",
+    "imbalance_ratio": "不适用（回归任务）",
+    "feature_count": "原始特征约21个，清洗后保留12个左右",
+    "target_type": "回归"
+  },
+  "feature_strategies": [
+    {
+      "name": "condition_imputation_by_odometer",
+      "logic": "使用各已知condition的odometer均值，将缺失condition按odometer值区间填充为'like new','excellent','good','fair','salvage'，同时将year>=2019的缺失condition填充为'new'",
+      "why_it_works": "里程数（odometer）与车辆状况高度相关，均值可作为分段阈值合理估算缺失的condition",
+      "importance": "high",
+      "code_snippet": "excellent_odo_mean = df[df['condition'] == 'excellent']['odometer'].mean()\ndf.loc[df['odometer'] <= like_new_odo_mean, 'condition'] = df.loc[df['odometer'] <= like_new_odo_mean, 'condition'].fillna('like new')"
+    },
+    {
+      "name": "outlier_removal_price",
+      "logic": "基于价格分布的10%和90%分位数截断，保留price在[500, 27500]区间",
+      "why_it_works": "去除极端高价和低价异常值，减少对模型均值和标准差的影响",
+      "importance": "high",
+      "code_snippet": "rr = sorted(df['price'])\nquantile1, quantile3 = np.percentile(rr,[10,90])\ndf = df[(df.price < 27500) & (df.price >= 500)]"
+    },
+    {
+      "name": "outlier_removal_odometer",
+      "logic": "去除odometer等于0和超过3,000,000的异常值",
+      "why_it_works": "里程数为0不合理，极大值可能是数据录入错误",
+      "importance": "medium",
+      "code_snippet": "df.drop(df[df['odometer']==0.0].index,inplace=True)\ndf = df[(df.odometer < 3000000)]"
+    },
+    {
+      "name": "outlier_removal_year",
+      "logic": "去除year为0和小于1940的记录",
+      "why_it_works": "年份为0或无意义，极早年份车辆数据不可靠",
+      "importance": "medium",
+      "code_snippet": "df.drop(df[df['year']==0.0].index,inplace=True)\ndf = df[(df.year > 1940)]"
+    },
+    {
+      "name": "forward_fill_imputation",
+      "logic": "对paint_color、drive、type、cylinders使用前向填充（method='ffill'）",
+      "why_it_works": "缺失比例较低，前向填充简单且保持数据顺序",
+      "importance": "low",
+      "code_snippet": "df['paint_color'] = df['paint_color'].fillna(method='ffill')"
+    },
+    {
+      "name": "drop_high_missing_columns",
+      "logic": "删除size列（缺失>30%）；删除有缺失的title_status,fuel,transmission,model,manufacturer行（缺失<5%）",
+      "why_it_works": "高缺失列信息量低，低缺失行直接删除影响小",
+      "importance": "medium",
+      "code_snippet": "df = df.drop(['size'],axis=1)\ndf = df.dropna(subset=['title_status','fuel','transmission','model','manufacturer'])"
+    }
+  ],
+  "cv_strategy": {
+    "method": "未提及",
+    "split_logic": "无",
+    "leakage_prevention": "无",
+    "n_folds": 5
+  },
+  "lgb_params": {
+    "final_params": {},
+    "tuning_order": [],
+    "most_sensitive_params": []
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "使用里程数均值分段填充条件变量",
+      "description": "计算不同condition下的平均里程，再根据里程区间反向填充缺失的condition",
+      "gain": "保留了原本会因缺失而删除的condition特征，增加样本量",
+      "essence": "利用特征间相关性进行缺失值插补"
+    },
+    {
+      "trick": "基于价格分位数截断异常值",
+      "description": "使用10%和90%分位数截断价格，而非固定阈值或IQR",
+      "gain": "有效去除极端值，保留主体分布",
+      "essence": "分位数法对长尾分布更稳健"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "条件变量填充顺序导致数据泄漏",
+      "why": "填充时使用了基于全数据集计算的均值，模型评估时可能引入未来信息",
+      "how_to_avoid": "应在交叉验证折内分别计算均值并填充，或使用时间序列顺序填充"
+    },
+    {
+      "what": "前向填充可能引入顺序偏差",
+      "why": "ffill假设缺失值与前一行相同，对于无序数据集可能不合理",
+      "how_to_avoid": "使用众数或中位数填充，或基于其他特征建模预测"
+    },
+    {
+      "what": "直接删除高缺失列和低缺失行可能丢失信息",
+      "why": "size列虽然缺失多但可能重要，缺失少的行可能包含稀有模式",
+      "how_to_avoid": "评估缺失模式后再决定，或使用高级插补方法"
+    }
+  ],
+  "applicable_when": [
+    "二手车价格回归任务",
+    "特征间存在明显相关性（如里程与车况）",
+    "数据中存在较多缺失值和异常值"
+  ],
+  "not_applicable_when": [
+    "目标为分类任务（如违约预测）",
+    "数据完整无缺失，且无长尾异常值",
+    "需要严格时间序列无信息泄漏的场景"
+  ]
+}

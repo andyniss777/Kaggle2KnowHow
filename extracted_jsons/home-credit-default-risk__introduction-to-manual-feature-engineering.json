@@ -1,0 +1,80 @@
+{
+  "competition": "home-credit-default-risk",
+  "kernel_ref": "introduction-to-manual-feature-engineering",
+  "scenario_tag": "多表数据手动特征工程，从bureau和bureau_balance表聚合统计特征",
+  "data_characteristics": {
+    "data_type": "多表",
+    "sample_size": "大",
+    "imbalance_ratio": "正样本远多于负样本，典型信贷违约不平衡数据",
+    "feature_count": "原始特征数量较大，application表约120+，bureau表约17+，bureau_balance表约3+"
+  },
+  "feature_strategies": [
+    {
+      "name": "previous_loan_counts",
+      "logic": "对bureau表按SK_ID_CURR分组，统计每个客户在其它金融机构的贷款记录数（SK_ID_BUREAU计数），左连接至训练集，缺失值填0",
+      "why_it_works": "客户过往贷款次数可能反映其信用活跃度或风险倾向，但该例中与目标相关性极弱",
+      "importance": "low",
+      "code_snippet": "previous_loan_counts = bureau.groupby('SK_ID_CURR', as_index=False)['SK_ID_BUREAU'].count().rename(columns={'SK_ID_BUREAU': 'previous_loan_counts'})\ntrain = train.merge(previous_loan_counts, on='SK_ID_CURR', how='left')\ntrain['previous_loan_counts'] = train['previous_loan_counts'].fillna(0)"
+    },
+    {
+      "name": "bureau_numeric_agg",
+      "logic": "对bureau表中所有数值列按SK_ID_CURR分组，计算mean, min, max等统计量，生成多个聚合特征并merge到训练集（代码略，Notebook后续有实现）",
+      "why_it_works": "聚合统计能提取客户在其他机构的贷款历史分布信息（如平均债务、最差逾期等），为模型提供丰富特征",
+      "importance": "medium",
+      "code_snippet": "agg_funcs = ['mean', 'min', 'max', 'sum', 'std']\nbureau_agg = bureau.groupby('SK_ID_CURR').agg(agg_funcs)\nbureau_agg.columns = pd.Index([e[0] + '_' + e[1] for e in bureau_agg.columns.tolist()])\ntrain = train.merge(bureau_agg, on='SK_ID_CURR', how='left')"
+    }
+  ],
+  "cv_strategy": {
+    "method": "未指定（Notebook仅进行特征工程，未涉及建模验证）",
+    "split_logic": "无",
+    "leakage_prevention": "无",
+    "n_folds": 0
+  },
+  "lgb_params": {
+    "final_params": {},
+    "tuning_order": [],
+    "most_sensitive_params": []
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "手动生成尽可能多的特征，让模型自动选择重要特征",
+      "description": "利用groupby+agg+merge批量生成统计特征，不依赖领域知识，降低特征筛选压力",
+      "gain": "对比仅使用application表，可显著提升模型表现（本Notebook未展示最终分数，但前文提到仅用application约0.74，加入bureau特征有望提升）",
+      "essence": "特征数量扩展 + 模型特征选择"
+    },
+    {
+      "trick": "使用KDE图与皮尔逊相关系数快速评估新特征",
+      "description": "定义kde_target函数，绘制正负样本分布密度图并输出相关系数，辅助判断特征区分能力",
+      "gain": "快速筛选弱相关特征，避免无效特征消耗模型容量",
+      "essence": "单变量相关性分析，粗略特征筛选"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "手动特征工程过程繁琐且易出错",
+      "why": "需要大量Pandas分组聚合和合并操作，代码量巨大，且容易漏掉特征或产生泄漏",
+      "how_to_avoid": "编写可复用的聚合函数，使用自动化特征工程工具（如Featuretools）代替手动编码"
+    },
+    {
+      "what": "仅依赖相关系数可能忽略非线性关系特征",
+      "why": "皮尔逊相关系数只能衡量线性关系，若特征对目标有强非线性影响，相关系数可能很小",
+      "how_to_avoid": "除了相关系数，还应使用模型特征重要性、互信息等方法综合评估"
+    }
+  ],
+  "applicable_when": [
+    "多表关系型数据，需要跨表聚合历史行为信息",
+    "领域知识有限，希望通过大量特征让模型自动挖掘模式",
+    "样本量足够大，能容纳高维特征"
+  ],
+  "not_applicable_when": [
+    "表结构简单，单表已有足够信息时，手动聚合可能冗余",
+    "特征数量已远超样本量，容易过拟合时",
+    "已有成熟的自动化特征工程工具且可快速部署时"
+  ]
+}

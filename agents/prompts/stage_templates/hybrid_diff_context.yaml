@@ -1,0 +1,104 @@
+task:
+  task_id: ""
+  agent_type: hybrid
+  current_stage: diff
+  stage_goal: 对比 scenario 与 kaggle 结果，输出差异、归因、融合建议的当前阶段判断
+  success_criteria:
+    - 已明确关键差异点
+    - 已给出可解释的归因方向
+    - 已形成可验证的融合候选
+  auto_yes: false
+
+data_summary:
+  rows: 0
+  feature_count: 0
+  label_col: label
+  segment_col: user_type
+  tag_col: tag
+  time_col: mon
+  train_rows: 0
+  oot_rows: 0
+  segments: []
+  missing_risk: unknown
+  leakage_risk: unknown
+  feature_summary: []
+
+scenario_routing:
+  recommended_scenario: null
+  confidence: null
+  reason: ""
+  constraints:
+    - hybrid 以 scenario 为主线，不得默认 kaggle 更优
+    - 结论必须能解释差异来源
+
+config_snapshot:
+  profile: hybrid
+  params_summary:
+    scenario_params: {}
+    kaggle_params: {}
+  guardrails:
+    gap_warn: null
+    psi_warn: null
+  selection_rules: {}
+  workflow_options:
+    allow_rerun: true
+    allow_edit_then_rerun: true
+
+rag_context:
+  retrieval_goal: 为 hybrid 差异归因和融合建议提供 scenario 与 kaggle 双侧经验参考
+  query: ""
+  categories: [scenario, kaggle]
+  top_knowledge:
+    - title: ""
+      source: ""
+      key_takeaway: ""
+      relevance_to_current_stage: 差异归因与融合建议参考
+  caveats:
+    - 不得只凭单一指标判断谁更好
+    - 融合建议必须附带待验证点
+  ignored_conflicts: []
+
+last_step_result:
+  status: not_run
+  artifacts: []
+  metrics:
+    scenario_overall_auc: null
+    kaggle_overall_auc: null
+    per_segment_diff: {}
+  key_findings:
+    - scenario_only_features: []
+    - kaggle_only_features: []
+    - parameter_diff: {}
+  issues: []
+
+human_loop_state:
+  user_last_decision: none
+  user_feedback: ""
+  requested_changes: []
+  needs_confirmation: true
+
+conversation_summary:
+  completed_steps:
+    - scenario 与 kaggle 报告已准备完成
+  confirmed_decisions: []
+  rejected_options: []
+  pending_questions:
+    - 当前差异里哪些值得进入融合验证
+  user_preferences_in_this_run: []
+  important_changes_since_start: []
+
+knowledge_candidate:
+  should_consider: true
+  candidate_reason: 差异归因、融合建议或明确反模式具有复用价值时应考虑沉淀
+  candidate_scope: hybrid
+  target_scenario_id: null
+
+execution_policy:
+  can_modify_code: false
+  can_modify_config: true
+  can_write_formal_rag: false
+  can_stage_review_queue: true
+
+instruction_for_this_turn:
+  focus: 只处理当前 hybrid 差异判断，不预判未验证的最终融合收益
+  if_next_step_needed: 进入融合验证或最终报告前必须先请求用户确认

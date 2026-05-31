@@ -1,0 +1,122 @@
+[
+  {
+    "ref": "flat831/4th-place-model",
+    "title": "4th place model",
+    "votes": 215,
+    "source": "priority"
+  },
+  {
+    "ref": "jonnydossantos/jpx-5th-place-0-339",
+    "title": "JPX_5th_Place_0.339",
+    "votes": 66,
+    "source": "priority"
+  },
+  {
+    "ref": "bowaka/jpx-solution-of-previous-jpx-competition",
+    "title": "JPX - Solution of previous JPX competition",
+    "votes": 98,
+    "source": "priority"
+  },
+  {
+    "ref": "vivovinco/jpx-top-50",
+    "title": "JPX Top 50",
+    "votes": 76,
+    "source": "priority"
+  },
+  {
+    "ref": "chumajin/easy-to-understand-the-competition",
+    "title": "Easy to understand the competition",
+    "votes": 1136,
+    "source": "votes"
+  },
+  {
+    "ref": "kellibelcher/jpx-stock-market-analysis-prediction-with-lgbm",
+    "title": "JPX Stock Market Analysis & Prediction with LGBM",
+    "votes": 902,
+    "source": "votes"
+  },
+  {
+    "ref": "paulorzp/jpx-simple-overfitting-model-lb-3",
+    "title": "JPX simple overfitting model - LB≃3",
+    "votes": 755,
+    "source": "votes"
+  },
+  {
+    "ref": "abaojiang/jpx-detailed-eda",
+    "title": "JPX - Detailed EDA",
+    "votes": 519,
+    "source": "votes"
+  },
+  {
+    "ref": "swimmy/lgbm-model-fe-portfolio",
+    "title": "LGBM model +FE+Portfolio",
+    "votes": 447,
+    "source": "votes"
+  },
+  {
+    "ref": "paulorzp/jpx-prophet-forecasting-rolling-regression",
+    "title": "JPX Prophet Forecasting & Rolling Regression",
+    "votes": 389,
+    "source": "votes"
+  },
+  {
+    "ref": "yuyougnchan/jpx-lgbm-baseline-tutorial-score-5-436",
+    "title": "[JPX]LGBM_BaseLine&Tutorial score : 5.436",
+    "votes": 350,
+    "source": "votes"
+  },
+  {
+    "ref": "smeitoma/jpx-competition-metric-definition",
+    "title": "JPX Competition Metric Definition",
+    "votes": 329,
+    "source": "votes"
+  },
+  {
+    "ref": "ikeppyo/examples-of-higher-scores-than-perfect-predictions",
+    "title": "Examples of higher scores than perfect predictions",
+    "votes": 287,
+    "source": "votes"
+  },
+  {
+    "ref": "metathesis/feature-engineering-training-with-ta",
+    "title": "Feature Engineering + training 📊🤓 with TA",
+    "votes": 257,
+    "source": "votes"
+  },
+  {
+    "ref": "shokisakai/jpx-regression",
+    "title": "jpx_regression",
+    "votes": 249,
+    "source": "votes"
+  },
+  {
+    "ref": "ravishah1/jpx-dnn-lgbm-with-cross-validation",
+    "title": "JPX - DNN & LGBM with Cross Validation",
+    "votes": 248,
+    "source": "votes"
+  },
+  {
+    "ref": "avijitduttta/xgboost-try2",
+    "title": "XGBoost_Try2",
+    "votes": 245,
+    "source": "votes"
+  },
+  {
+    "ref": "riteshsinha/useful-features-in-predicting-stock-prices",
+    "title": "Useful features in Predicting Stock Prices",
+    "votes": 242,
+    "source": "votes"
+  },
+  {
+    "ref": "bturan19/lightgbm-ranker-introduction",
+    "title": "LightGBM Ranker Introduction",
+    "votes": 235,
+    "source": "votes"
+  },
+  {
+    "ref": "smeitoma/train-demo",
+    "title": "Train Demo",
+    "votes": 229,
+    "source": "votes"
+  }
+]

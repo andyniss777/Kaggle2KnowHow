@@ -1,0 +1,95 @@
+{
+  "competition": "new_kaggle",
+  "kernel_ref": "pushpumkrishna_loan-default-prediction_loan-default-prediction",
+  "scenario_tag": "个人信贷违约二分类",
+  "data_characteristics": {
+    "data_type": "单表",
+    "sample_size": "中",
+    "imbalance_ratio": "未明确给出，但通常违约样本较少",
+    "feature_count": "约20个（原始特征）",
+    "target_type": "分类"
+  },
+  "feature_strategies": [
+    {
+      "name": "列名标准化",
+      "logic": "将所有列名转为小写，并用下划线替换空格",
+      "why_it_works": "统一命名规范，便于后续处理",
+      "importance": "low",
+      "code_snippet": "new_cols = [str(i).lower().replace(' ', '_') for i in (list(train.columns))]\ntrain.columns = new_cols\ntest.columns = new_cols[:-1]"
+    },
+    {
+      "name": "删除renewable_energy类别",
+      "logic": "训练集中purpose列有'renewable energy'类别，而测试集中没有，为避免独热编码后列数不匹配，直接删除该类别样本",
+      "why_it_works": "保证训练和测试特征空间一致，防止模型错误",
+      "importance": "high",
+      "code_snippet": "train = train[train.purpose != 'renewable energy']"
+    },
+    {
+      "name": "bankruptcies缺失值填充",
+      "logic": "使用众数（mode=2.0）填充bankruptcies列的缺失值",
+      "why_it_works": "该列分布严重偏态，众数代表最常见情况，填充后对整体分布影响较小",
+      "importance": "medium",
+      "code_snippet": "from scipy.stats import mode\ntrain.bankruptcies = train.bankruptcies.agg(lambda x : x.fillna(value = 2.0))"
+    },
+    {
+      "name": "months_since_last_delinquent缺失值填充",
+      "logic": "按目标变量分成好客户和坏客户，对好客户（credit_default=0）的缺失值填0",
+      "why_it_works": "好客户通常没有发生过拖欠，填0符合业务逻辑；坏客户部分未处理（代码不完整）",
+      "importance": "high",
+      "code_snippet": "good_cust_df = train[train.credit_default == 0]\ngood_cust_df.months_since_last_delinquent = good_cust_df.months_since_last_delinquent.fillna(0)"
+    }
+  ],
+  "cv_strategy": {
+    "method": "未在代码中体现",
+    "split_logic": "未定义",
+    "leakage_prevention": "未定义",
+    "n_folds": 0
+  },
+  "lgb_params": {
+    "final_params": {},
+    "tuning_order": [],
+    "most_sensitive_params": []
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "按目标变量分组填充缺失值",
+      "description": "根据credit_default将数据分为好客户和坏客户，然后对不同组采用不同的缺失值填充策略（好客户填0）",
+      "gain": "减少填充带来的偏差，提高模型对好/坏客户的区分能力",
+      "essence": "利用目标变量信息辅助缺失值处理，避免全局填充破坏模式"
+    },
+    {
+      "trick": "处理训练集与测试集类别不一致",
+      "description": "删除训练集中测试集没有的类别（renewable energy），确保独热编码后维度一致",
+      "gain": "避免特征维度错误导致模型无法预测",
+      "essence": "预处理阶段确保分布一致性，防止数据泄漏和运行时错误"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "对坏客户（credit_default=1）的months_since_last_delinquent缺失值未处理",
+      "why": "代码只填充了好客户部分，坏客户缺失值可能未被处理，导致模型训练时出现NaN",
+      "how_to_avoid": "对坏客户也应有合理的填充策略（如使用中位数或基于其他特征的预测值）"
+    },
+    {
+      "what": "直接使用众数填充bankruptcies，未考虑其他特征",
+      "why": "众数填充可能掩盖破产与贷款目的、信用分等特征的关联，引入噪声",
+      "how_to_avoid": "先分析缺失模式，尝试用其他特征（如purpose、credit_score）进行预测填充"
+    }
+  ],
+  "applicable_when": [
+    "个人信贷违约二分类场景",
+    "训练集和测试集列名一致但类别分布略有差异时",
+    "缺失值比例较低且分布偏态时"
+  ],
+  "not_applicable_when": [
+    "数据集特征高度缺失（>50%）时",
+    "需要严格的时间序列交叉验证时",
+    "模型需要复杂特征工程（如聚合、时间窗特征）时"
+  ]
+}

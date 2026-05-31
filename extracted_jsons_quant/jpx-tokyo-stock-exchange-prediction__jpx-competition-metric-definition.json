@@ -1,0 +1,91 @@
+{
+  "competition": "jpx-tokyo-stock-exchange-prediction",
+  "kernel_ref": "jpx-competition-metric-definition",
+  "task_type": "allocation",
+  "market_scope": "cross_section",
+  "data_characteristics": {
+    "frequency": "daily",
+    "data_type": "tabular",
+    "online_constraint": "time_series_api",
+    "sample_weight_used": true
+  },
+  "feature_strategies": [
+    {
+      "name": "volatility",
+      "logic": "Notebook 中明确出现 volatility 相关特征或处理逻辑。",
+      "why_it_works": "该类特征直接对应量化交易中的时序、截面或微观结构信号。",
+      "scope": "time_series",
+      "code_snippet": "* The competition also provides option data and other data that can provide clues for estimating the volatility and risk factors of the market itself. These data may be used for more sophisticated risk control. Since the bottom 200 stocks are also included in the forecast, it is possible to adopt a market-neutral strategy (it is also possible to intentionally bias the beta toward the long side)."
+    },
+    {
+      "name": "rank",
+      "logic": "Notebook 中明确出现 rank 相关特征或处理逻辑。",
+      "why_it_works": "该类特征直接对应量化交易中的时序、截面或微观结构信号。",
+      "scope": "cross_section",
+      "code_snippet": "2. Within top 200 stock predicted ($up_i\\;\\;(i = 1, 2, \\ldots, 200)$), multiply by their respective rate of change with linear weights of 2-1 for rank 1-200 and denote their sum as $S_{up}$.\n\n    $$\n    S_{up} = \\frac{\\sum^{200}_{i=1}(r_{({up_i}, t)} * linear function(2, 1)_i))}{Average(linear function(2, 1))}\n    $$\n    "
+    },
+    {
+      "name": "target",
+      "logic": "Notebook 中明确出现 target 相关特征或处理逻辑。",
+      "why_it_works": "该类特征直接对应量化交易中的时序、截面或微观结构信号。",
+      "scope": "time_series",
+      "code_snippet": "        purchase = (df.sort_values(by='Rank')['Target'][:portfolio_size] * weights).sum() / weights.mean()\n        short = (df.sort_values(by='Rank', ascending=False)['Target'][:portfolio_size] * weights).sum() / weights.mean()\n        return purchase - short\n\n    buf = df.groupby('Date').apply(_calc_spread_return_per_day, portfolio_size, toprank_weight_ratio)\n    sharpe_ratio = buf.mean() / buf.std()"
+    },
+    {
+      "name": "weight",
+      "logic": "Notebook 中明确出现 weight 相关特征或处理逻辑。",
+      "why_it_works": "该类特征直接对应量化交易中的时序、截面或微观结构信号。",
+      "scope": "time_series",
+      "code_snippet": "2. Within top 200 stock predicted ($up_i\\;\\;(i = 1, 2, \\ldots, 200)$), multiply by their respective rate of change with linear weights of 2-1 for rank 1-200 and denote their sum as $S_{up}$.\n\n    $$\n    S_{up} = \\frac{\\sum^{200}_{i=1}(r_{({up_i}, t)} * linear function(2, 1)_i))}{Average(linear function(2, 1))}\n    $$\n    "
+    }
+  ],
+  "validation_strategy": {
+    "method": "time_series_split",
+    "split_logic": "从 notebook 文本中检测到时序/折数关键词，推断为时间序列或分折验证。",
+    "leakage_prevention": "优先保留 purged/embargo/time split 等做法；未检测到时标记为需人工复核。",
+    "metric_alignment": "依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。"
+  },
+  "modeling": {
+    "models": [
+      "LightGBM"
+    ],
+    "objective": "基于 allocation 任务的 notebook 启发式推断目标。",
+    "sample_weight_handling": "检测到 weight 相关字段",
+    "post_processing": [
+      "rank normalization"
+    ]
+  },
+  "ensemble": {
+    "method": "single_model",
+    "why": "未检测到明显集成线索。",
+    "execution_layer": "single model inference"
+  },
+  "execution_constraints": [
+    "notebook_runtime_limit",
+    "competition_runtime_limit"
+  ],
+  "key_tricks": [
+    {
+      "trick": "heuristic_keyword_summary",
+      "description": "从 notebook 文本中提取高频建模关键词并转成结构化摘要。",
+      "gain": "在无 API key 环境下仍可继续构建基础知识库。",
+      "essence": "先保留可验证的显式信息，再由后续汇总阶段做共性抽象。"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "当前结果来自本地启发式抽取而非 LLM 深度理解。",
+      "why": "环境中缺少 API 认证，无法调用远端模型做语义提炼。",
+      "how_to_avoid": "补齐 API key 后重跑 analyze_quant.py 获得更高质量抽取。"
+    }
+  ],
+  "applicable_when": [
+    "需要离线先构建基础结构化知识库",
+    "需要快速统计 notebook 中显式出现的模型/验证/特征关键词"
+  ],
+  "not_applicable_when": [
+    "需要精细归纳复杂代码隐含逻辑",
+    "需要高质量自然语言提炼和方法抽象"
+  ],
+  "extraction_mode": "heuristic"
+}

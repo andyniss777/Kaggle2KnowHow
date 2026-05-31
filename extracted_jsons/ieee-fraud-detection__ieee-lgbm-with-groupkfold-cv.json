@@ -1,0 +1,99 @@
+{
+  "competition": "ieee-fraud-detection",
+  "kernel_ref": "ieee-lgbm-with-groupkfold-cv",
+  "scenario_tag": "基于时间分组的信用卡交易欺诈检测",
+  "data_characteristics": {
+    "data_type": "单表（经特征工程合并后的交易与身份信息）",
+    "sample_size": "大",
+    "imbalance_ratio": "严重不平衡，正样本（欺诈）比例极低",
+    "feature_count": "数百个原始特征，经预处理特征选择后保留大量特征"
+  },
+  "feature_strategies": [
+    {
+      "name": "外部特征工程",
+      "logic": "从外部pkl文件加载预处理好的特征（包括EDA和特征构造），并在训练前剔除'remove_features'列表中的无用特征",
+      "why_it_works": "原始数据包含交易和身份信息两个表，通过外部预处理合并、编码、统计聚合等构造丰富特征，提升模型区分度",
+      "importance": "high",
+      "code_snippet": "features_columns = [col for col in list(train_df) if col not in remove_features]"
+    }
+  ],
+  "cv_strategy": {
+    "method": "GroupKFold",
+    "split_logic": "按交易日期月份（'DT_M'列）分组，确保同一月份的数据完整落入训练集或验证集，避免时间穿越",
+    "leakage_prevention": "使用时间分组，验证集均为未来数据，严格防止时间泄露",
+    "n_folds": "本地测试(NFOLDS=4)，正式训练(NFOLDS=6)"
+  },
+  "lgb_params": {
+    "final_params": {
+      "objective": "binary",
+      "boosting_type": "gbdt",
+      "metric": "auc",
+      "n_jobs": -1,
+      "learning_rate": 0.007,
+      "num_leaves": 256,
+      "max_depth": -1,
+      "tree_learner": "serial",
+      "colsample_bytree": 0.5,
+      "subsample_freq": 1,
+      "subsample": 0.7,
+      "n_estimators": 10000,
+      "max_bin": 255,
+      "verbose": -1,
+      "seed": 42,
+      "early_stopping_rounds": 100
+    },
+    "tuning_order": [
+      "learning_rate",
+      "num_leaves",
+      "subsample",
+      "colsample_bytree"
+    ],
+    "most_sensitive_params": [
+      "learning_rate",
+      "num_leaves",
+      "early_stopping_rounds"
+    ]
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "GroupKFold按时间分组",
+      "description": "使用GroupKFold，依据日期月份'DT_M'列进行分组，保证同一月份的数据不被切分到不同折中，防止时间泄露",
+      "gain": "显著提升模型泛化能力，避免过拟合于过去模式",
+      "essence": "时序数据交叉验证的正确实践"
+    },
+    {
+      "trick": "OOF预测归一化",
+      "description": "对每个fold的验证集预测进行min-max归一化后再存入oof数组，保持不同fold预测尺度一致",
+      "gain": "避免各fold预测范围差异导致OOF AUC计算偏差",
+      "essence": "后处理标准化"
+    },
+    {
+      "trick": "内存压缩reduce_mem_usage",
+      "description": "遍历数值型列，根据最小最大值将数据类型降为更小的int或float类型，减少内存占用",
+      "gain": "内存减少约50%以上，使大数据集可训练",
+      "essence": "数据类型优化"
+    },
+    {
+      "trick": "自动化种子固定",
+      "description": "设置全局随机种子使结果可复现",
+      "gain": "保证实验一致性",
+      "essence": "实验可重复性"
+    }
+  ],
+  "pitfalls": [],
+  "applicable_when": [
+    "时序相关任务，尤其是需要防止时间穿越的分类问题",
+    "大规模数据，内存和计算资源受限场景",
+    "数据存在明显的时间依赖或群组结构"
+  ],
+  "not_applicable_when": [
+    "数据没有自然分组（如时间、用户ID等），此时GroupKFold退化为随机KFold",
+    "样本量极小，需要更细致的留一法验证"
+  ]
+}

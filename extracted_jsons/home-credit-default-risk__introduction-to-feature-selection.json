@@ -1,0 +1,99 @@
+{
+  "competition": "home-credit-default-risk",
+  "kernel_ref": "introduction-to-feature-selection",
+  "scenario_tag": "多表关联数据手工特征工程后，通过去除共线性、高缺失率、模型特征重要性等方法进行特征选择，减少冗余噪声，提升模型泛化性能",
+  "data_characteristics": {
+    "data_type": "多表（application, bureau, bureau_balance, previous, cash, credit, installments）",
+    "sample_size": "小（演示用nrows=1000），全量数据大",
+    "imbalance_ratio": "未明确说明，典型信用违约场景中正样本比例较低",
+    "feature_count": "原始1465，去除ID后1416，选择后降至536或342"
+  },
+  "feature_strategies": [
+    {
+      "name": "去除共线性特征",
+      "logic": "计算特征间Pearson相关系数矩阵，取绝对值，对任意一对相关系数>0.9的特征，删除其中一个（保留与目标相关性高的或随机）",
+      "why_it_works": "高相关特征会降低模型可解释性、学习效率和泛化能力，去除后减少冗余信息",
+      "importance": "high",
+      "code_snippet": "threshold = 0.9\ncorr_matrix = train.corr().abs()\nupper = corr_matrix.where(np.triu(np.ones(corr_matrix.shape), k=1).astype(np.bool))\nto_drop = [column for column in upper.columns if any(upper[column] > threshold)]\ntrain = train.drop(columns=to_drop)"
+    },
+    {
+      "name": "去除高缺失率特征",
+      "logic": "设定缺失率阈值（如50%），删除缺失比例超过该阈值的特征",
+      "why_it_works": "缺失过多的特征携带信息少，且可能引入噪声，降低模型稳定性",
+      "importance": "high",
+      "code_snippet": "threshold_missing = 0.5\ntrain_missing = train.isnull().mean()\nhigh_missing = train_missing[train_missing > threshold_missing].index\ntrain = train.drop(columns=high_missing)"
+    },
+    {
+      "name": "基于模型特征重要性选择",
+      "logic": "训练一个LightGBM模型，获取特征重要性（如gain或split），只保留重要性排名前k个特征（或按累计重要性阈值）",
+      "why_it_works": "直接利用模型对特征的评估，保留对预测最有贡献的特征，剔除无关或弱相关特征",
+      "importance": "high",
+      "code_snippet": "model = lgb.LGBMClassifier()\nmodel.fit(X_train, y_train)\nimportances = model.feature_importances_\nindices = np.argsort(importances)[::-1][:n_features_to_keep]\nselected_features = X_train.columns[indices]"
+    }
+  ],
+  "cv_strategy": {
+    "method": "未明确指定（代码中导入train_test_split和KFold，但未在特征选择部分展示具体使用）",
+    "split_logic": "推测使用训练集/测试集划分或K折交叉验证评估特征效果",
+    "leakage_prevention": "在特征选择前先对齐训练和测试集列，确保相同特征；去除SK_ID_CURR等标识符特征",
+    "n_folds": 5
+  },
+  "lgb_params": {
+    "final_params": {},
+    "tuning_order": [],
+    "most_sensitive_params": []
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "合并多表时避免重复列",
+      "description": "通过集合运算找出只属于bureau和只属于previous的特征，合并时仅使用不重复列，并在merge时指定on='SK_ID_CURR'",
+      "gain": "避免数据膨胀和冗余",
+      "essence": "多表关联时精确控制列范围"
+    },
+    {
+      "trick": "对齐训练集和测试集列",
+      "description": "使用pandas的align方法（join='inner'）确保训练和测试数据框列完全一致，避免因one-hot编码导致列不匹配",
+      "gain": "保证模型输入一致性，防止因列差异报错",
+      "essence": "数据预处理中确保训练/测试同分布"
+    },
+    {
+      "trick": "删除ID派生特征",
+      "description": "检查并删除所有包含'SK_ID_CURR'、'SK_ID_BUREAU'、'SK_ID_PREV'的列，防止模型学习到无意义的标识符",
+      "gain": "消除潜在的数据泄漏，提升泛化能力",
+      "essence": "识别并剔除标识性噪声"
+    },
+    {
+      "trick": "用样本数据快速验证流程",
+      "description": "先读取nrows=1000子集进行代码开发和调试，确认逻辑正确后再扩展到全量数据",
+      "gain": "节省时间，避免全量运行时错误",
+      "essence": "增量式开发"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "手工特征工程中意外创建了基于SK_ID_CURR的特征",
+      "why": "在聚合或转换时无意中对客户端ID进行了数值运算，生成了无预测能力的特征",
+      "how_to_avoid": "预处理时系统性地检查并删除包含唯一标识符的所有衍生列"
+    },
+    {
+      "what": "仅使用小样本数据进行特征选择，可能不具代表性",
+      "why": "nrows=1000子集不能反映整体特征的缺失分布和相关性结构，导致选择结果不可靠",
+      "how_to_avoid": "在全量数据上运行特征选择，或使用更科学的分层采样"
+    }
+  ],
+  "applicable_when": [
+    "特征数量大（>1000）且包含大量冗余或噪声时",
+    "模型对特征共线性敏感（如线性模型）或希望提升可解释性时",
+    "数据缺失较多且需要剔除无信息特征时"
+  ],
+  "not_applicable_when": [
+    "特征数量少或已经过精心筛选时",
+    "模型本身具有强特征选择能力（如正则化模型）且计算资源充足时",
+    "需要保留所有特征用于下游分析或解释时"
+  ]
+}

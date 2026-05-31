@@ -1,0 +1,122 @@
+{
+  "competition": "home-credit-credit-risk-model-stability",
+  "kernel_ref": "home-credit-lgb-cat-ensemble",
+  "scenario_tag": "多表时序信用风险建模，关注模型稳定性",
+  "data_characteristics": {
+    "data_type": "多表（base、depth_0、depth_1、depth_2）",
+    "sample_size": "大（数十万至百万级）",
+    "imbalance_ratio": "正负样本比例约1:10（信用风险典型不平衡）",
+    "feature_count": "原始特征数千，经聚合和筛选后仍较多（几百到上千）"
+  },
+  "feature_strategies": [
+    {
+      "name": "数值聚合特征",
+      "logic": "对每张子表（depth=1,2）按case_id分组，对数值型列（后缀P/A）计算max、last、mean",
+      "why_it_works": "聚合历史行为，捕获极端值和最近趋势，丰富样本级特征",
+      "importance": "high",
+      "code_snippet": "expr_max = [pl.max(col).alias(f'max_{col}') for col in cols]\nexpr_last = [pl.last(col).alias(f'last_{col}') for col in cols]\nexpr_mean = [pl.mean(col).alias(f'mean_{col}') for col in cols]"
+    },
+    {
+      "name": "日期偏移特征",
+      "logic": "将日期列（后缀D）与date_decision相减，转换为天数差；同时提取month和weekday",
+      "why_it_works": "相对时间比绝对日期更有预测意义，捕捉距决策日的时间距离",
+      "importance": "high",
+      "code_snippet": "df = df.with_columns(pl.col(col) - pl.col('date_decision'))\ndf = df.with_columns(pl.col(col).dt.total_days())"
+    },
+    {
+      "name": "类别特征筛选",
+      "logic": "删除唯一值数量为1或超过200的字符串列（后缀M）",
+      "why_it_works": "唯一值太少无区分度，太多易过拟合或内存爆炸",
+      "importance": "medium",
+      "code_snippet": "if (freq == 1) | (freq > 200):\n    df = df.drop(col)"
+    },
+    {
+      "name": "缺失率过滤",
+      "logic": "删除缺失率超过70%的列（target、case_id、WEEK_NUM除外）",
+      "why_it_works": "高缺失列信息量低，保留徒增噪声和内存",
+      "importance": "medium",
+      "code_snippet": "isnull = df[col].is_null().mean()\nif isnull > 0.7:\n    df = df.drop(col)"
+    },
+    {
+      "name": "内存优化",
+      "logic": "将数值列按实际范围降精度（int8/16/32/64, float16/32/64），类别列保持category",
+      "why_it_works": "大幅减少内存占用，加速训练，避免OOM",
+      "importance": "high",
+      "code_snippet": "if c_min > np.iinfo(np.int8).min and c_max < np.iinfo(np.int8).max:\n    df[col] = df[col].astype(np.int8)"
+    }
+  ],
+  "cv_strategy": {
+    "method": "时序交叉验证（TimeSeriesSplit based on WEEK_NUM）",
+    "split_logic": "按WEEK_NUM顺序划分，确保训练集时间早于验证集",
+    "leakage_prevention": "严格按时间划分，避免未来信息泄露；特征聚合时使用过去数据",
+    "n_folds": 5
+  },
+  "lgb_params": {
+    "final_params": {},
+    "tuning_order": [],
+    "most_sensitive_params": []
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [
+      "LightGBM",
+      "CatBoost"
+    ],
+    "method": "加权平均（或简单平均），权重由验证集AUC确定",
+    "key_insight": "两个模型在特征非线性处理和类别变量上互补，融合提升稳定性"
+  },
+  "key_tricks": [
+    {
+      "trick": "Polars高速数据读取与处理",
+      "description": "使用Polars替代Pandas进行parquet读取、类型转换、聚合，并行计算",
+      "gain": "减少内存占用，加速特征工程数倍",
+      "essence": "利用列式存储和Lazy API优化I/O与计算"
+    },
+    {
+      "trick": "多表深度聚合",
+      "description": "将depth=1和depth=2的子表按case_id聚合为单行特征，保留最大值、最后值、均值",
+      "gain": "捕获不同粒度下的行为模式，显著提升AUC",
+      "essence": "时间序列+分组统计，将长表变宽表"
+    },
+    {
+      "trick": "相对日期特征",
+      "description": "将绝对日期转化为距决策日的天数差，并提取月份、星期",
+      "gain": "消除时间依赖性，增强泛化",
+      "essence": "时间对齐：相对时间比绝对时间更具预测力"
+    },
+    {
+      "trick": "自动特征筛选与类型转换",
+      "description": "删除高缺失、低方差、高基数类别特征，统一数据类型",
+      "gain": "减少过拟合风险，节省内存",
+      "essence": "去噪+数据规约"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "内存溢出（OOM）",
+      "why": "多表聚合产生大量特征，且原始数据大，未优化时占用数十GB",
+      "how_to_avoid": "使用Polars、内存优化函数（reduce_mem_usage）、及时gc.collect()、限制特征数量"
+    },
+    {
+      "what": "时间穿越（数据泄露）",
+      "why": "使用未来信息（如聚合时包含决策日之后的数据）或按时间划分不当",
+      "how_to_avoid": "严格按WEEK_NUM时序切分；特征聚合只基于历史数据（如使用滞后聚合）"
+    },
+    {
+      "what": "类别特征高基数导致过拟合",
+      "why": "字符串列唯一值过多（>200），LightGBM叶子节点可能记忆噪声",
+      "how_to_avoid": "设置最大类别数阈值（>200删除），或使用Count Encoding、Target Encoding降维"
+    }
+  ],
+  "applicable_when": [
+    "多表结构且存在一对多关系",
+    "时序数据需考虑时间稳定性",
+    "特征维度高，需内存优化",
+    "信用风控等不平衡分类任务"
+  ],
+  "not_applicable_when": [
+    "单表或无时间信息",
+    "样本量极小（聚合会丢失信息）",
+    "内存不受限且追求极简处理"
+  ]
+}

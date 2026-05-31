@@ -1,0 +1,72 @@
+{
+  "competition": "home-credit-default-risk",
+  "kernel_ref": "feature-selection-with-null-importances",
+  "scenario_tag": "利用目标置换检验评估特征重要性的显著性，从大量特征中筛选出真正与目标相关的特征",
+  "data_characteristics": {
+    "data_type": "单表",
+    "sample_size": "大",
+    "imbalance_ratio": "正负样本比例约1:9",
+    "feature_count": "数百个"
+  },
+  "feature_strategies": [
+    {
+      "name": "null_importance_score",
+      "logic": "对每个特征，计算实际重要性（原始目标）与零分布（多次打乱目标后的重要性分布）的比值，如log(实际重要性/零分布75分位数)，或实际重要性超过零分布均值的倍数",
+      "why_it_works": "打乱目标后模型学习到的特征重要性反映的是随机噪声，真实目标下特征重要性若显著高于噪声分布，则说明该特征与目标真实相关，从而消除高方差无关特征和特征间相关性导致的偏差",
+      "importance": "high",
+      "code_snippet": "feature_scores = []\nfor _f in actual_imp_df['feature'].unique():\n    f_null_imps_gain = null_imp_df.loc[null_imp_df['feature']==_f, 'importance_gain'].values\n    f_act_imp_gain = actual_imp_df.loc[actual_imp_df['feature']==_f, 'importance_gain'].values[0]\n    score = np.log(f_act_imp_gain / np.percentile(f_null_imps_gain, 75))\n    feature_scores.append((_f, score))"
+    }
+  ],
+  "cv_strategy": {
+    "method": "全数据训练（无交叉验证）",
+    "split_logic": "无切分，使用全部训练集拟合LightGBM随机森林模型",
+    "leakage_prevention": "无",
+    "n_folds": 1
+  },
+  "lgb_params": {
+    "final_params": {
+      "objective": "binary",
+      "boosting_type": "rf",
+      "subsample": 0.623,
+      "colsample_bytree": 0.7,
+      "num_leaves": 127,
+      "max_depth": 8,
+      "bagging_freq": 1,
+      "n_jobs": 4,
+      "num_boost_round": 200
+    },
+    "tuning_order": [],
+    "most_sensitive_params": []
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "Target Permutation Feature Importance",
+      "description": "通过多次随机打乱目标变量，生成特征重要性的零分布，将原始特征重要性与之对比，筛选出统计显著的特征",
+      "gain": "降低过拟合风险，提高模型泛化能力",
+      "essence": "通过蒙特卡洛模拟估计重要性分布，消除随机噪声对特征重要性排名的影响"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "计算耗时：80次全数据训练LightGBM随机森林模式，每次200轮",
+      "why": "需要重复训练大量模型以构建零分布",
+      "how_to_avoid": "减少迭代次数（如20-40次）或使用子采样数据；也可采用更快的模型如决策树或简化参数"
+    }
+  ],
+  "applicable_when": [
+    "特征数量多且需要筛选显著特征",
+    "样本量足够大（>10万）以保证零分布稳定",
+    "特征间存在较强相关性或高方差噪声特征"
+  ],
+  "not_applicable_when": [
+    "样本量较小（<1万）导致零分布估计不可靠",
+    "计算资源受限无法承受多次全数据训练",
+    "需要在线实时推理的特征选择场景"
+  ]
+}

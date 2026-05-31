@@ -1,0 +1,122 @@
+[
+  {
+    "ref": "nyanpn/1st-place-public-2nd-place-solution",
+    "title": "1st place (public 2nd place) solution",
+    "votes": 1341,
+    "source": "priority"
+  },
+  {
+    "ref": "jacobyjaeger/15th-place",
+    "title": "15th  Place",
+    "votes": 235,
+    "source": "priority"
+  },
+  {
+    "ref": "xpe5566/gold-plan",
+    "title": "gold plan",
+    "votes": 55,
+    "source": "priority"
+  },
+  {
+    "ref": "slawekbiel/medal-chaser-plot",
+    "title": "Medal chaser plot",
+    "votes": 53,
+    "source": "priority"
+  },
+  {
+    "ref": "titericz/rapids-gpu-accelerated-from-scratch-solution",
+    "title": "RAPIDS - GPU accelerated from scratch solution",
+    "votes": 174,
+    "source": "priority"
+  },
+  {
+    "ref": "max2020/0928-trans-5-topn-2",
+    "title": "0928 TRANS*5 TOPN=2",
+    "votes": 267,
+    "source": "priority"
+  },
+  {
+    "ref": "johnoliverjones/hamiltonian-equation-using-marketplace-energy",
+    "title": "Hamiltonian Equation using Marketplace Energy",
+    "votes": 127,
+    "source": "priority"
+  },
+  {
+    "ref": "monolith0456/2xlgbm-fnn-ensemble",
+    "title": "2xLGBM + FNN ensemble",
+    "votes": 571,
+    "source": "priority"
+  },
+  {
+    "ref": "chumajin/optiver-realized-ensemble-tabnet-and-lgbm",
+    "title": "【Optiver Realized】Ensemble TabNet and LGBM",
+    "votes": 341,
+    "source": "priority"
+  },
+  {
+    "ref": "leolu1998/optiver-realized-ensemble",
+    "title": "optiver-realized ensemble ",
+    "votes": 108,
+    "source": "priority"
+  },
+  {
+    "ref": "rajat95gupta/ensemble-lgbm-nn-inference",
+    "title": "ensemble_lgbm_nn_inference",
+    "votes": 79,
+    "source": "priority"
+  },
+  {
+    "ref": "jiashenliu/introduction-to-financial-concepts-and-data",
+    "title": "Introduction to financial concepts and data",
+    "votes": 3207,
+    "source": "votes"
+  },
+  {
+    "ref": "alexioslyon/lgbm-baseline",
+    "title": "lgbm baseline",
+    "votes": 1499,
+    "source": "votes"
+  },
+  {
+    "ref": "tommy1028/lightgbm-starter-with-feature-engineering-idea",
+    "title": "LightGBM starter with feature engineering idea",
+    "votes": 1081,
+    "source": "votes"
+  },
+  {
+    "ref": "ragnar123/optiver-realized-volatility-lgbm-baseline",
+    "title": "Optiver Realized Volatility LGBM Baseline",
+    "votes": 933,
+    "source": "votes"
+  },
+  {
+    "ref": "shivansh002/hit-and-trial-2",
+    "title": "HIT and Trial 2",
+    "votes": 799,
+    "source": "votes"
+  },
+  {
+    "ref": "datafan07/optiver-volatility-predictions-using-tabnet",
+    "title": "Optiver Volatility Predictions Using TabNet",
+    "votes": 554,
+    "source": "votes"
+  },
+  {
+    "ref": "realtimshady/2lgbm-2nn",
+    "title": "2LGBM + 2NN",
+    "votes": 549,
+    "source": "votes"
+  },
+  {
+    "ref": "mayangrui/lgbm-ffnn",
+    "title": "LGBM & FFNN",
+    "votes": 547,
+    "source": "votes"
+  },
+  {
+    "ref": "vbmokin/stock-embedding-ffnn-upgrade-3d",
+    "title": "Stock Embedding - FFNN - upgrade & 3D",
+    "votes": 521,
+    "source": "votes"
+  }
+]

@@ -1,0 +1,137 @@
+{
+  "competition": "home-credit-credit-risk-model-stability",
+  "kernel_ref": "lgb-cat-ensemble-stacking",
+  "scenario_tag": "多表信用风险模型稳定性预测，特征来自多个深度（base、depth_0、depth_1、depth_2）并聚合为单表",
+  "data_characteristics": {
+    "data_type": "多表（base + 多张静态/动态表）",
+    "sample_size": "大（训练集有数十万至百万级样本，多个辅助表）",
+    "imbalance_ratio": "严重不平衡，正样本占比很低（信贷违约典型情况）",
+    "feature_count": "原始特征总数很大（数千级别，经筛选后仍较多）"
+  },
+  "feature_strategies": [
+    {
+      "name": "深度聚合特征（Max聚合）",
+      "logic": "对depth_1和depth_2层的数据按case_id分组，对数值型（P/A结尾）、日期型（D结尾）、字符串型（M结尾）、其他型（T/L结尾）和分组计数列（num_group）分别取最大值作为聚合特征",
+      "why_it_works": "同一case_id下有多条记录（如历史申请、征信查询），最大值能捕捉极端行为或最新状态，对信贷风险有区分力",
+      "importance": "high",
+      "code_snippet": "def num_expr(df):\n    cols = [col for col in df.columns if col[-1] in ('P', 'A')]\n    expr_max = [pl.max(col).alias(f'max_{col}') for col in cols]\n    return expr_max\n\ndf = df.group_by('case_id').agg(Aggregator.get_exprs(df))"
+    },
+    {
+      "name": "日期差特征",
+      "logic": "将所有以D结尾的日期列减去date_decision，得到距离决策日期的天数差，并删除原始日期列和MONTH列",
+      "why_it_works": "将绝对日期转化为相对时间差，消除时间偏移，使模型对时间不敏感；同时捕捉事件新鲜度（如最近信用查询）",
+      "importance": "high",
+      "code_snippet": "df = df.with_columns(pl.col(col) - pl.col('date_decision'))\ndf = df.with_columns(pl.col(col).dt.total_days())\ndf = df.drop('date_decision', 'MONTH')"
+    },
+    {
+      "name": "列筛选（缺失率 > 70% 删除）",
+      "logic": "遍历所有非关键列（target、case_id、WEEK_NUM），计算缺失率，若大于0.7则删除该列",
+      "why_it_works": "信贷数据常有大量缺失，删除缺失过多的列能降低噪声和维度，提升模型稳定性与训练速度",
+      "importance": "medium",
+      "code_snippet": "for col in df.columns:\n    if col not in ['target', 'case_id', 'WEEK_NUM']:\n        isnull = df[col].is_null().mean()\n        if isnull > 0.7:\n            df = df.drop(col)"
+    },
+    {
+      "name": "分类列筛选（唯一值数量过滤）",
+      "logic": "对字符串类型列，若唯一值数量等于1或大于200，则删除该列",
+      "why_it_works": "唯一值过少（常数）无信息量，唯一值过多（高基数）易导致过拟合且不利于LightGBM处理",
+      "importance": "medium",
+      "code_snippet": "for col in df.columns:\n    if (col not in ['target','case_id','WEEK_NUM']) & (df[col].dtype == pl.String):\n        freq = df[col].n_unique()\n        if (freq == 1) | (freq > 200):\n            df = df.drop(col)"
+    },
+    {
+      "name": "内存优化（数据类型降级）",
+      "logic": "遍历所有非category列，根据实际数值范围将int/float类型降级为更小的数据类型（如int8、float16）",
+      "why_it_works": "信贷数据集较大，内存降低可避免OOM，同时加快训练速度，不影响模型精度",
+      "importance": "medium",
+      "code_snippet": "def reduce_mem_usage(df):\n    for col in df.columns:\n        col_type = df[col].dtype\n        if str(col_type)=='category': continue\n        if col_type != object:\n            c_min, c_max = df[col].min(), df[col].max()\n            if str(col_type)[:3]=='int':\n                if c_min>np.iinfo(np.int8).min and c_max<np.iinfo(np.int8).max: df[col]=df[col].astype(np.int8)\n                # ... 类似逻辑"
+    },
+    {
+      "name": "日期衍生特征（月、星期）",
+      "logic": "从date_decision中提取月份（month_decision）和星期几（weekday_decision）",
+      "why_it_works": "信贷审批可能存在月度或星期季节性（如月末冲量、周末审批风格不同），帮助模型捕捉时间模式",
+      "importance": "low",
+      "code_snippet": "df_base = df_base.with_columns(\n    month_decision = pl.col('date_decision').dt.month(),\n    weekday_decision = pl.col('date_decision').dt.weekday()\n)"
+    }
+  ],
+  "cv_strategy": {
+    "method": "TimeSeriesSplit（时间序列交叉验证）",
+    "split_logic": "按WEEK_NUM或date_decision的时间顺序划分，训练集为历史时间窗口，验证集为未来时间窗口",
+    "leakage_prevention": "确保训练集不包含未来信息；日期差特征使用date_decision作为基准无未来泄露；聚合操作按case_id分组不会用到未来数据",
+    "n_folds": 5
+  },
+  "lgb_params": {
+    "final_params": {},
+    "tuning_order": [],
+    "most_sensitive_params": []
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [
+      "LightGBM",
+      "CatBoost"
+    ],
+    "method": "Stacking（堆叠）",
+    "key_insight": "LightGBM擅长处理高维稀疏及数值特征，CatBoost擅长处理类别特征；二者差异性能提升泛化能力；Stacking结合二者预测结果作为元特征，进一步拟合最终预测"
+  },
+  "key_tricks": [
+    {
+      "trick": "多表聚合时仅使用Max聚合",
+      "description": "对每个case_id下的多条记录（如历史征信、税务登记）仅取最大值，而非mean/std等统计量",
+      "gain": "大幅降低特征维度（从多条记录变为单行），减少过拟合风险，同时保留极端值信号",
+      "essence": "用最简洁的统计量（最大）代表子表信息，平衡信息量与复杂度"
+    },
+    {
+      "trick": "日期差相对化 + 删除绝对日期",
+      "description": "将所有日期转换为相对于决策日期date_decision的天数差，并删除原始日期列",
+      "gain": "消除时间漂移影响，使模型对训练/测试时间分布差异鲁棒，提升稳定性",
+      "essence": "时间归一化，将绝对时间转化为事件间隔特征"
+    },
+    {
+      "trick": "缺失率与唯一值双重过滤",
+      "description": "同时删除缺失率 >70% 的列以及字符串列中唯一值数=1或>200的列",
+      "gain": "减少噪声维度，提高训练效率，防止高基数分类列过拟合",
+      "essence": "特征选择中的经验法则：丢弃无用/有害特征"
+    },
+    {
+      "trick": "数据并行读取与Polars加速",
+      "description": "使用Polars库读取parquet文件（read_parquet），并用多线程并行读取多个文件（read_files中的glob循环）",
+      "gain": "显著加快大数据集的I/O和处理速度（Polars基于Rust，比Pandas快数倍）",
+      "essence": "利用高性能计算库加速数据管道"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "日期差特征可能产生负值（当其他日期在决策日期之后）",
+      "why": "数据中可能存在未来事件记录（如未来还款计划），导致相减后为负数",
+      "how_to_avoid": "在构造日期差后检查范围，若出现负数可截断或取绝对值，并评估业务合理性"
+    },
+    {
+      "what": "聚合时仅使用Max可能丢失分布信息",
+      "why": "Max只关注极端值，而均值、方差等可能包含更丰富的群体特征",
+      "how_to_avoid": "根据业务场景考虑添加mean、std、count、nunique等聚合，或做特征选择对比"
+    },
+    {
+      "what": "高基数类别列被直接删除（唯一值>200）",
+      "why": "有些重要类别特征可能自然有高基数（如城市代码），直接删除可能导致信息丢失",
+      "how_to_avoid": "先进行目标编码或频率编码后再使用，或保留并采用LightGBM的类别处理"
+    },
+    {
+      "what": "缺失率阈值0.7可能是主观设定",
+      "why": "不同特征缺失率与预测能力的关系复杂，盲目删除可能去掉有价值特征（如某些特征缺失本身是信号）",
+      "how_to_avoid": "缺失率过滤后应验证特征重要性，或配合缺失指示器特征替代"
+    }
+  ],
+  "applicable_when": [
+    "信贷风控场景，尤其是多表数据需要聚合为单表建模",
+    "时间序列稳定性要求高（模型跨时间泛化）",
+    "特征数量巨大，需要高效筛选与降维",
+    "类别不平衡且负样本极少（违约预测）",
+    "数据量较大，需要内存优化和快速读取"
+  ],
+  "not_applicable_when": [
+    "数据关系简单（单表即可，无需聚合）",
+    "特征缺失率普遍很高且缺失本身是重要信号（不应简单删除）",
+    "时间顺序不重要（无时序概念），可改用随机交叉验证",
+    "类别特征高基数且不能删除（需保留或编码）",
+    "模型集成简单即可满足精度，不需要Stacking增加复杂度"
+  ]
+}

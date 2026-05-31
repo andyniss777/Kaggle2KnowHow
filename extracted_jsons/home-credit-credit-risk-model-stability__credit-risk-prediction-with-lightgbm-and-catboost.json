@@ -1,0 +1,43 @@
+{
+  "competition": "home-credit-credit-risk-model-stability",
+  "kernel_ref": "credit-risk-prediction-with-lightgbm-and-catboost",
+  "scenario_tag": "信贷风险预测模型稳定性，多表parquet数据，需内存优化和高效特征探索",
+  "data_characteristics": {
+    "data_type": "多表",
+    "sample_size": "大（未明确，但含多个parquet文件）",
+    "imbalance_ratio": "未知（未提供）",
+    "feature_count": "大量（通过feature_definitions.csv定义）"
+  },
+  "feature_strategies": [],
+  "cv_strategy": {
+    "method": "StratifiedGroupKFold",
+    "split_logic": "分层分组交叉验证（分组信息未给出）",
+    "leakage_prevention": "未明确说明，但使用分层分组可防止组间泄露",
+    "n_folds": 0
+  },
+  "lgb_params": {},
+  "xgb_params": {},
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "内存优化：动态类型降级",
+      "description": "根据列的最小最大值将int/float类型转换为更小的子类型（如uint8/int16等）以降低内存占用",
+      "gain": "显著减少内存使用（未量化）",
+      "essence": "利用数据范围压缩存储精度"
+    }
+  ],
+  "pitfalls": [],
+  "applicable_when": [
+    "信贷风险建模场景",
+    "数据存储为parquet格式且特征定义明确的比赛",
+    "需要高效处理大规模表格数据"
+  ],
+  "not_applicable_when": [
+    "数据量极小且内存充足时不需要此优化",
+    "缺失feature_definitions.csv时无法使用find_feat_occur等工具"
+  ]
+}

@@ -1,0 +1,65 @@
+{
+  "competition": "porto-seguro-safe-driver-prediction",
+  "kernel_ref": "interactive-porto-insights-a-plot-ly-tutorial",
+  "scenario_tag": "预测下一年度车险理赔概率的二分类问题，存在严重类别不平衡（正样本约3.6%），特征含大量缺失值（用-1表示），包含二元、类别和连续变量。",
+  "data_characteristics": {
+    "data_type": "单表",
+    "sample_size": "中（训练集约59万行）",
+    "imbalance_ratio": "约96.4%负样本 vs 3.6%正样本",
+    "feature_count": "59个原始特征（不含id），包含_bin二元特征、_cat类别特征、_reg连续/有序特征"
+  },
+  "feature_strategies": [],
+  "cv_strategy": {
+    "method": "未涉及",
+    "split_logic": "",
+    "leakage_prevention": "",
+    "n_folds": 5
+  },
+  "lgb_params": {
+    "final_params": {},
+    "tuning_order": [],
+    "most_sensitive_params": []
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "缺失值可视化（missingno）",
+      "description": "将-1替换为NaN，使用missingno.matrix()绘制缺失值矩阵，直观显示缺失模式，发现ps_reg_03等列缺失严重",
+      "gain": "快速定位缺失集中列，避免忽略稀疏缺失特征",
+      "essence": "数据质量检查的可视化手段，辅助后续缺失值处理决策"
+    },
+    {
+      "trick": "数据类型快速统计（Counter）",
+      "description": "使用Counter(train.dtypes.values)统计各数据类型数量，发现仅int64和float64两种，便于后续特征分组",
+      "gain": "秒级了解数据整体构成，区分连续和离散特征",
+      "essence": "探索性数据分析的基础统计"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "误认为isnull()检查无缺失，忽略-1代表缺失的编码",
+      "why": "数据集将缺失值统一替换为-1，直接检查isnull()返回False",
+      "how_to_avoid": "需阅读数据描述，将-1替换为NaN后再进行缺失分析"
+    },
+    {
+      "what": "目标变量严重不平衡",
+      "why": "正样本仅3.6%，直接建模会导致模型偏向多数类",
+      "how_to_avoid": "后续需采用过采样、下采样或调整损失函数（如Focal Loss、使用scale_pos_weight）"
+    }
+  ],
+  "applicable_when": [
+    "需快速理解数据质量（缺失模式、类型）、目标分布时",
+    "使用Plotly进行交互式柱状图、热力图、散点图等可视化探索时",
+    "初步评估特征与目标相关性（如后续提到的互信息）前的数据预处理阶段"
+  ],
+  "not_applicable_when": [
+    "已明确数据质量且需直接进行特征工程和建模时",
+    "需要自动化缺失值处理策略（如均值/中位数填充）而非仅可视化时",
+    "需深入特征重要性排序和模型调优时"
+  ]
+}

@@ -1,0 +1,101 @@
+{
+  "competition": "porto-seguro-safe-driver-prediction",
+  "kernel_ref": "xgboost-cv-lb-284",
+  "scenario_tag": "保险车险索赔预测，类别极度不平衡，需处理高基数类别特征并防止过拟合",
+  "data_characteristics": {
+    "data_type": "单表",
+    "sample_size": "中",
+    "imbalance_ratio": "正样本比例极低（约3.6%）",
+    "feature_count": "原始57个特征，经筛选后使用35个（含组合）"
+  },
+  "feature_strategies": [
+    {
+      "name": "目标编码（Target Encoding）",
+      "logic": "对高基数类别特征，使用目标均值平滑编码，公式：encoded = prior*(1-smoothing) + category_mean*smoothing，其中smoothing = 1/(1+exp(-(count-min_samples_leaf)/smoothing))。对编码后的训练集加入噪声（noise_level=0.01）",
+      "why_it_works": "利用类别与目标的关系进行信息压缩，平滑减少过拟合，噪声增加鲁棒性",
+      "importance": "high",
+      "code_snippet": "def target_encode(trn_series, val_series, tst_series, target, min_samples_leaf=20, smoothing=10, noise_level=0.01):\n    temp = pd.concat([trn_series, target], axis=1)\n    averages = temp.groupby(trn_series.name)[target.name].agg(['mean','count'])\n    smoothing = 1/(1+np.exp(-(averages['count']-min_samples_leaf)/smoothing))\n    prior = target.mean()\n    averages[target.name] = prior*(1-smoothing)+averages['mean']*smoothing\n    averages.drop(['mean','count'], axis=1, inplace=True)\n    # merge into train/val/test and add noise"
+    },
+    {
+      "name": "组合特征（交叉特征）",
+      "logic": "将两个重要特征（如'ps_reg_01'和'ps_car_02_cat'）进行组合，生成新特征。具体组合方式未展示，可能为简单乘积或拼接",
+      "why_it_works": "捕捉特征间的交互作用，提升模型对非线性关系的表达能力",
+      "importance": "medium",
+      "code_snippet": "combs = [('ps_reg_01', 'ps_car_02_cat'), ('ps_reg_01', 'ps_car_04_cat')]"
+    },
+    {
+      "name": "手动特征筛选",
+      "logic": "基于现有模型的特征重要性（或影子特征重要性）手动选择35个特征，排除重要性低的特征",
+      "why_it_works": "去除噪声特征，加速训练并减少过拟合",
+      "importance": "high",
+      "code_snippet": "train_features = [\"ps_car_13\", \"ps_reg_03\", ...]  # 列举35个特征"
+    }
+  ],
+  "cv_strategy": {
+    "method": "KFold",
+    "split_logic": "随机5折交叉验证，未说明分层，但目标极度不平衡应使用StratifiedKFold（此处未强调）",
+    "leakage_prevention": "目标编码仅在训练集内计算均值，验证集和测试集使用训练集统计量，且训练集加入噪声防止过拟合",
+    "n_folds": 5
+  },
+  "lgb_params": null,
+  "xgb_params": {
+    "final_params": {
+      "max_rounds": 400,
+      "learning_rate": 0.07,
+      "early_stopping_rounds": 50,
+      "eval_metric": "gini",
+      "optimize_rounds": false
+    },
+    "tuning_order": [
+      "设置较高MAX_ROUNDS和OPTIMIZE_ROUNDS=True观察每折最佳迭代数，再固定轮次"
+    ],
+    "most_sensitive_params": [
+      "learning_rate",
+      "max_rounds"
+    ]
+  },
+  "ensemble": null,
+  "key_tricks": [
+    {
+      "trick": "固定迭代轮次而非早停",
+      "description": "不采用每折独立早停（选择最佳轮次），而是先通过OPTIMIZE_ROUNDS观察各折最佳迭代数，选取略高于最大值的固定轮次（如400）训练所有模型",
+      "gain": "避免验证集过拟合，提升泛化能力",
+      "essence": "防止早停对验证集过拟合，用全局最优轮次代替局部最优"
+    },
+    {
+      "trick": "目标编码带平滑和噪声",
+      "description": "对高基数类别做目标编码，使用sigmoid平滑函数平衡先验和类别均值，同时对训练集编码值添加高斯噪声（noise_level=0.01）",
+      "gain": "减少编码过拟合，提升模型稳定性和泛化",
+      "essence": "通过正则化（平滑+噪声）将类别统计量注入模型而不引入数据泄露"
+    },
+    {
+      "trick": "使用Gini系数作为评估指标",
+      "description": "自定义Gini系数（Normalized Gini）作为XGBoost的eval_metric和交叉验证评分",
+      "gain": "与比赛评分标准一致，优化目标直接对齐",
+      "essence": "评估指标与业务目标一致，引导模型优化方向"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "使用每折最佳轮次的早停导致过拟合",
+      "why": "每折选择验证集最优迭代数相当于额外拟合了验证集，降低泛化能力",
+      "how_to_avoid": "固定迭代轮次（取各折最大最佳轮次附近）或使用带足够lag的早停（此处建议不使用早停）"
+    },
+    {
+      "what": "目标编码时未对验证集和测试集进行正确处理",
+      "why": "若直接用训练集均值和计数对验证集编码，会引入未来信息（训练集包含验证集样本）",
+      "how_to_avoid": "在交叉验证中，每折仅在训练部分计算统计量，对验证部分应用该统计量，代码中target_encode传入了val_series实现独立编码"
+    }
+  ],
+  "applicable_when": [
+    "目标为二分类且类别极度不平衡（如保险索赔、欺诈检测）",
+    "存在高基数类别特征（如地区、产品ID）",
+    "希望使用XGBoost并手动调整迭代轮次避免过拟合",
+    "可用Gini或AUC等排序指标评估模型"
+  ],
+  "not_applicable_when": [
+    "特征均为低基数或连续型，无需目标编码",
+    "数据量极大（如>1亿）无法进行多次CV训练",
+    "没有验证集且无法进行交叉验证（时间或资源限制）"
+  ]
+}

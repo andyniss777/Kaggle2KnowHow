@@ -1,0 +1,782 @@
+共分析 54 个Notebook，以下为每个方案的摘要：
+【方案1】比赛:amex-default-prediction | Notebook:amex-bruteforce-feature-engineering
+  场景:信用卡违约预测，客户级别时序聚合特征工程
+  数据类型:多表（客户-时间序列）聚合为单表 | 样本量:大（约数百万客户） | 不平衡:正样本（违约）占比较小，如5%左右
+  CV:StratifiedKFold | folds:5
+  LGB参数:{}
+  XGB参数:{}
+  集成: | 
+  特征策略数:4
+  Tricks:2 | Pitfalls:2
+    - [high] 数值特征聚合统计: 对每个客户的所有时间点，计算数值特征的first, mean, std, min, max, last
+    - [high] Last与其余统计量的交互（Lag Sub & Lag Div）: 对每个数值特征，计算 last - first, last - mean, last - std, last - min, last - max 以及 last
+    - [medium] 类别特征聚合统计: 对每个客户的类别特征计算count, first, last, nunique
+    - Trick: 暴力特征工程：所有统计量与Last交互 → 对每个数值特征，将其五个统计量（first, mean, std, min, max）与last进行减法和除法运算，生成10个新特征。对类别特征同样聚合。
+    - Trick: 最后一步差分特征 → 对每个数值特征计算时序差分，并只保留最后一个差分值作为特征。
+    - Pitfall: 数据量巨大时聚合操作耗时
+
+【方案2】比赛:amex-default-prediction | Notebook:amex-default-prediction-eda-lgbm-baseline
+  场景:信用卡违约预测，使用客户月度行为数据的最后一个时间点进行二分类
+  数据类型:时序单表（原始为多时间点，本Notebook取每个客户最后一条记录变为单表） | 样本量:大（训练集约45万客户，测试集约92.5万客户） | 不平衡:约1:9（违约:正常）
+  CV:StratifiedKFold | folds:5
+  LGB参数:{}
+  XGB参数:{}
+  集成: | 
+  特征策略数:0
+  Tricks:1 | Pitfalls:1
+    - Trick: 取每个客户最后一条记录 → 将多时间点数据压缩为每个客户一行（最后一条），简化时序问题为静态特征问题
+    - Pitfall: 未做特征工程与缺失值处理（Notebook截断未显示）
+
+【方案3】比赛:amex-default-prediction | Notebook:amex-eda-which-makes-sense
+  场景:类别极度不平衡的时序信用风险预测，样本量大，特征含缺失值，训练与测试期经济周期不同
+  数据类型:时序 | 样本量:大 | 不平衡:训练标签中正样本26%/负样本74%；真实正样本约2%/负样本98%
+  CV:StratifiedKFold | folds:5
+  LGB参数:{}
+  XGB参数:{}
+  集成: | 
+  特征策略数:2
+  Tricks:4 | Pitfalls:3
+    - [medium] last_statement: 对于每个客户，仅保留最近一张账单（最大S_2日期）的所有特征
+    - [low] mean_over_statements: 对每个客户，计算所有账单特征的平均值（或统计量）聚合为单行
+    - Trick: Feather格式存储与读取 → 将原始CSV转换为Feather二进制格式（float64降为float16），减少内存占用并加速读取
+    - Trick: 分批处理测试数据 → 训练时只加载训练数据，测试时按批次加载测试数据，避免同时持有全部数据
+    - Pitfall: 训练集与测试集的时间不重叠（训练:2017.03-2018.03，测试:2018.04-2019.10）
+
+【方案4】比赛:amex-default-prediction | Notebook:amex-features-the-best-of-both-worlds
+  场景:时序信贷违约预测，以客户ID为分组进行特征聚合，利用时间序列首尾及差分信息构建特征
+  数据类型:时序（多行记录单客户，聚合后变为单行） | 样本量:大（数十万客户，每客户多时间点） | 不平衡:正负样本比例未明确，但竞赛中通常负样本（违约）较少，约5%~10%
+  CV:StratifiedKFold（分层K折交叉验证） | folds:5
+  LGB参数:{"objective": "binary", "metric": "binary_logloss", "boosting_type": "dart（参考原笔记本）", "seed": 42, "n_estimators": 1000, "learning_rate": 0.1, "num_leaves": 31, "max_depth": -1, "subsample": 0.8, "colsa
+  XGB参数:{}
+  集成:未使用集成，但提及可扩展为 ensemble | 将两个高分notebook的特征合并（首尾差分与最近差分），即可获得更好效果，单一LightGBM已足够，若集成其他模型可能进一步提升
+  特征策略数:5
+  Tricks:3 | Pitfalls:4
+    - [high] 数值特征基础聚合（first, mean, std, min, max, last）: 对每个客户的数值特征，按时间顺序取第一个值、均值、标准差、最小值、最大值、最后一个值
+    - [high] 首尾差（last - first）与首尾比（last / first）: 对每个数值特征，用聚合后的last列减去first列得到差值，last除以first得到比值
+    - [high] 最后两时间点差分（diff1）: 按客户分组，对数值特征做一阶差分（diff(1)），取最后一行（即最后一个时间点与前一时刻的差值）
+    - Trick: 融合两个独立特征工程思路 → 同时采用 'first/last交互' 和 'last与lag1差分' 两类特征，而不是只选其一
+    - Trick: 使用 'last' 特征作为核心基座 → 发现last特征对违约预测极强，在此基础上衍生差分和比值特征
+    - Pitfall: 直接使用所有特征可能导致维度爆炸或过拟合
+
+【方案5】比赛:amex-default-prediction | Notebook:amex-lgbm-dart-cv-0-7963
+  场景:信贷违约预测，客户级别时序数据聚合，二分类，样本不平衡（正样本占比约6%）
+  数据类型:时序数据聚合为单表（每个客户一条记录） | 样本量:大（训练集约550万客户，测试集约450万客户） | 不平衡:约1:15（正样本约6%，负样本约94%）
+  CV:StratifiedKFold（分层K折） | folds:5
+  LGB参数:{"objective": "binary", "metric": "binary_logloss", "boosting": "dart", "seed": 42, "num_leaves": 100, "learning_rate": 0.01, "feature_fraction": 0.2, "bagging_freq": 10, "bagging_fraction": 0.5, "n_j
+  XGB参数:{}
+  集成: | 
+  特征策略数:3
+  Tricks:4 | Pitfalls:2
+    - [high] 数值特征时序聚合（mean, std, min, max, last）: 对每个客户按时间顺序聚合数值特征：mean（均值）、std（标准差）、min（最小值）、max（最大值）、last（最近一次值）
+    - [high] 类别特征时序聚合（count, last, nunique）: 对每个客户的类别特征聚合：count（出现次数）、last（最近一次值）、nunique（唯一值个数）
+    - [medium] 最近值round2特征: 对含有'last'的浮点数列进行四舍五入保留2位小数，生成新特征'col_round2'
+    - Trick: 使用DART boosting → LightGBM的boosting方法设置为'dart'，即Dropouts meet Multiple Additive Regression Trees
+    - Trick: 类别特征Label Encoder + 指定categorical_feature → 对聚合后的类别特征（如B_30_last等）进行Label Encoding，并在lightgbm Dataset中指定为categorical_feature
+    - Pitfall: 高维聚合特征可能导致过拟合
+
+【方案6】比赛:amex-default-prediction | Notebook:amex-lgbm-dart-cv-0-7977
+  场景:时序客户贷后违约预测（信用卡还款行为序列）
+  数据类型:时序（每个客户多条记录） | 样本量:大（训练集约550万条记录） | 不平衡:正样本约7%，负样本约93%（严重不平衡）
+  CV:StratifiedKFold（分层K折交叉验证） | folds:5
+  LGB参数:{"boosting_type": "dart", "metric": "binary_logloss", "random_state": 42}
+  XGB参数:{}
+  集成:简单平均（soft voting） | 不同种子引入随机性，模型多样性提升泛化，特别在公共榜上有明显提升
+  特征策略数:4
+  Tricks:3 | Pitfalls:2
+    - [high] 数值特征时序聚合: 对每个客户的所有数值特征按时间序列聚合：均值、标准差、最小值、最大值、最后一个值
+    - [high] 类别特征时序聚合: 对每个客户的类别特征按时间序列聚合：计数、最后一个值、唯一值个数
+    - [high] 一阶差分（最后值-前一个值）: 对每个客户，计算每个数值特征相邻时间点的差值，取最后一个差值作为特征
+    - Trick: 种子融合（Seed Blend） → 使用三个不同随机种子（42,52,62）训练三个相同的LGBM DART模型，对预测概率取平均
+    - Trick: 滞后差分特征（last - lag1） → 对每个数值特征计算时序差分（当前行减上一行），取每个客户最后一个差分值作为特征
+    - Pitfall: 特征过多可能引入噪音
+
+【方案7】比赛:amex-default-prediction | Notebook:amex-lightgbm-quickstart
+  场景:信用卡违约预测竞赛，基于客户多个月账单的时序特征，通过聚合统计构造特征，使用LightGBM建模
+  数据类型:时序（每位客户多条账单记录） | 样本量:大（超过45万客户，每条记录包含多个时间点） | 不平衡:正样本（违约）比例低，典型信用风险场景（约7%-15%）
+  CV:StratifiedKFold | folds:5
+  LGB参数:{"n_estimators": 100, "learning_rate": 0.1, "num_leaves": 31, "max_depth": -1, "min_child_samples": 20, "subsample": 1.0, "colsample_bytree": 1.0, "reg_alpha": 0.0, "reg_lambda": 0.0}
+  XGB参数:{}
+  集成: | 
+  特征策略数:4
+  Tricks:4 | Pitfalls:3
+    - [high] 所有账单的均值特征（features_avg）: 对指定特征按客户ID分组，计算所有时间点的均值
+    - [high] 所有账单的最小值特征（features_min）: 对指定特征按客户ID分组，取所有时间点的最小值
+    - [high] 所有账单的最大值特征（features_max）: 对指定特征按客户ID分组，取所有时间点的最大值
+    - Trick: 使用去噪预处理数据 → 采用raddar提供的Parquet数据集（已去噪、整型优化），替代原始CSV，提升模型表现并减少内存
+    - Trick: 高效内存特征聚合（iloc + mask） → 利用布尔数组定位每个客户的最后一条记录，配合.iloc直接提取特征，避免groupby的慢速内存分配
+    - Pitfall: 直接使用原始CSV导致内存溢出
+
+【方案8】比赛:amex-default-prediction | Notebook:amex-rank-ensemble
+  场景:多模型预测结果的加权集成与排名集成，用于信贷违约预测的最终提交
+  数据类型:单表（预测结果表） | 样本量:中（约数百万客户） | 不平衡:未知（原始比赛正样本约10%）
+  CV:无（本Notebook仅后处理集成） | folds:0
+  LGB参数:{}
+  XGB参数:{}
+  集成:加权平均和排名平均（rank-based ensemble） | 对预测值先进行rank转换再加权平均，可消除不同模型输出尺度的差异，提升集成稳定性；加权平均时权重基于模型预估重要性（权重向量[0.5,0.9,0.9,0.5,1,0.8]）
+  特征策略数:0
+  Tricks:3 | Pitfalls:1
+    - Trick: 预测值裁剪 → 对每个模型的预测值使用np.clip限制在[0,1]区间，避免异常值
+    - Trick: 排名集成（rank ensemble） → 使用scipy.stats.rankdata将预测值转换为排名，再除以样本数归一化，最后加权平均
+    - Pitfall: 未在Notebook中展示模型训练、验证和特征选择过程
+
+【方案9】比赛:amex-default-prediction | Notebook:lag-features-are-all-you-need
+  场景:基于客户历史交易时序数据，通过构造首尾差值/比率滞后特征提升LightGBM模型性能
+  数据类型:时序（多行/客户） | 样本量:大（训练集约数百万行，测试集类似） | 不平衡:正负样本比例约为1:4（竞赛默认预测常见不平衡）
+  CV:StratifiedKFold（分层5折交叉验证） | folds:5
+  LGB参数:{}
+  XGB参数:{}
+  集成:原本计划集成，但最终仅使用LightGBM单模型（因为lag特征使其性能超越集成） | 强特征可替代多模型集成，单LightGBM+lag特征效果优于LightGBM+CatBoost+XGB集成
+  特征策略数:3
+  Tricks:2 | Pitfalls:1
+    - [high] 数值聚合特征: 对每个客户按customer_ID分组，对数值特征计算first、mean、std、min、max、last六种聚合，列名拼接如'feature_first'
+    - [high] 数值滞后特征（Lag）: 对于每个数值特征，若同时存在'last'和'first'列，则构造差值'last - first'和比值'last / first'，列名如'feature_l
+    - [medium] 类别聚合特征: 对每个客户按customer_ID分组，对类别特征计算count、first、last、nunique四种聚合
+    - Trick: 首尾差值/比率滞后特征 → 对每个数值聚合特征中的last和first列构造差值与比值，作为新特征
+    - Trick: 仅使用LightGBM单模型 → 放弃原本的集成方案，基于lag特征单独训练LightGBM（DART）
+    - Pitfall: Notebook未提及明显坑点，但需注意lag特征中的除法可能产生无穷值或NaN
+
+【方案10】比赛:amex-default-prediction | Notebook:rapids-cudf-feature-engineering-xgb
+  场景:信用卡违约预测，客户时序行为数据，GPU加速特征工程与XGBoost建模
+  数据类型:时序多行单表（每个客户多条交易记录） | 样本量:大（训练集约450万条，测试集约1136万条） | 不平衡:类别不平衡（正样本违约比例较低，约10%左右，具体未给出）
+  CV:未明确（推测为时序或随机划分） | folds:5
+  LGB参数:{}
+  XGB参数:{"objective": "binary:logistic", "tree_method": "gpu_hist", "max_depth": 7, "subsample": 0.88, "colsample_bytree": 0.5, "gamma": 1.5, "min_child_weight": 8, "lambda": 70, "eta": 0.03, "num_boost_round
+  集成: | 
+  特征策略数:4
+  Tricks:4 | Pitfalls:2
+    - [high] after-pay 特征: 对于选定的消费类特征（B_11, B_14, B_17, D_39, D_131, S_16, S_23）与支付特征（P_2, P_3）做减法：feature 
+    - [high] 客户级聚合统计特征（mean/std）: 对所有数值特征按customer_ID分组，计算均值（mean）和标准差（std），结果拼接到每个客户的最新记录上
+    - [medium] 保留每个客户最新记录: 对每个customer_ID保留时间上最后一条记录（去重），使用df.drop_duplicates('customer_ID', keep='last')
+    - Trick: GPU端到端加速（RAPIDS cuDF + XGBoost GPU） → 使用cuDF进行数据读取、特征工程、聚合，XGBoost使用gpu_hist方法，全流程GPU加速，训练20分钟、测试5分钟
+    - Trick: 流式预测（分批处理测试集） → 将测试数据按客户分组后分成chunks（默认4块），每次读取一块进行特征工程和预测，防止GPU OOM
+    - Pitfall: cuDF merge会改变行顺序
+
+【方案11】比赛:amex-default-prediction | Notebook:tuffline-amex-anotherfeaturelgbm
+  场景:信用卡违约风险预测（时序数据取最后快照，二分类）
+  数据类型:时序（每个客户多条记录，本Notebook仅取最后一个时间点） | 样本量:大（训练数据约数百万行，聚合后约50万客户） | 不平衡:正样本（违约）比例约20%-30%，存在一定不平衡
+  CV:简单随机划分（Train/Validation） | folds:1
+  LGB参数:{"boosting_type": "goss", "min_depth": 25, "random_state": 0, "num_leaves": 1000}
+  XGB参数:{}
+  集成:加权平均（概率与排名两种方式）后与主模型混合 | 对多个外部Kernel的预测进行集成，通过调节权重和排名方法优化最终得分；主模型仅贡献1%权重，说明外部集成结果远优于单独模型
+  特征策略数:13
+  Tricks:5 | Pitfalls:4
+    - [medium] c_PD_239: D_39 / (P_2 * (-1) + 0.0001)
+    - [medium] c_PB_29: (P_2)*(-1) / (B_9 + 0.0001)
+    - [medium] c_PR_21: (P_2)*(-1) / (R_1 + 0.0001)
+    - Trick: 时序数据最后快照聚合 → 使用 groupby('customer_ID').tail(1) 保留每个客户的最后一条记录，忽略历史序列
+    - Trick: 80%非空列筛选 → 剔除缺失率超过20%的特征，减少噪声
+    - Pitfall: 仅使用最后一个时间点，丢失时序动态信息
+
+【方案12】比赛:amex-default-prediction | Notebook:xgboost-starter-0-793
+  场景:信用卡违约预测，基于客户历史交易时序数据，利用RAPIDS GPU进行高效聚合特征工程，训练XGBoost模型
+  数据类型:时序 | 样本量:大 | 不平衡:正样本比例较低（约7%左右，典型信用卡违约场景）
+  CV:KFold（随机划分） | folds:5
+  LGB参数:{}
+  XGB参数:{"max_depth": 4, "learning_rate": 0.05, "subsample": 0.8, "colsample_bytree": 0.6, "eval_metric": "logloss", "objective": "binary:logistic", "tree_method": "gpu_hist", "predictor": "gpu_predictor", "r
+  集成: | 
+  特征策略数:4
+  Tricks:4 | Pitfalls:2
+    - [high] 数值特征聚合: 按customer_ID分组，对数值型特征计算mean、std、min、max、last（最后一个时间点的值）
+    - [high] 类别特征聚合: 按customer_ID分组，对类别型特征计算count、last、nunique
+    - [medium] customer_ID编码与排序: 将customer_ID字符串转为int64（取最后16字符hex转int），确保排序后last聚合正确
+    - Trick: 使用DeviceQuantileDMatrix减少GPU内存占用 → 训练时采用xgb.DeviceQuantileDMatrix配合自定义DataIter分批次加载数据，避免一次性将全量数据加载到GPU显存，从而可以训练更多特征
+    - Trick: 利用RAPIDS cuDF在GPU上进行特征工程 → 用cudf读取parquet、分组聚合等操作完全在GPU上执行，加速特征工程
+    - Pitfall: 聚合特征时未考虑时间顺序可能导致last取值错误
+
+【方案13】比赛:home-credit-credit-risk-model-stability | Notebook:credit-risk-prediction-with-lightgbm-and-catboost
+  场景:信贷风险预测模型稳定性，多表parquet数据，需内存优化和高效特征探索
+  数据类型:多表 | 样本量:大（未明确，但含多个parquet文件） | 不平衡:未知（未提供）
+  CV:StratifiedGroupKFold | folds:0
+  LGB参数:{}
+  XGB参数:{}
+  集成: | 
+  特征策略数:0
+  Tricks:1 | Pitfalls:0
+    - Trick: 内存优化：动态类型降级 → 根据列的最小最大值将int/float类型转换为更小的子类型（如uint8/int16等）以降低内存占用
+
+【方案14】比赛:home-credit-credit-risk-model-stability | Notebook:home-aftersubmissionsopen-3-11-2024-lb-567
+  场景:多源模型集成与内存优化
+  数据类型:多表 | 样本量:未提及 | 不平衡:未提及
+  CV:未明确使用（仅导入StratifiedGroupKFold） | folds:5
+  LGB参数:{}
+  XGB参数:{}
+  集成:加权融合（Split 10折，调整最终融合权重） | 多个异质模型（树模型与AutoML）的集成显著提升稳定性与LB分数，权重调整对最终结果敏感。
+  特征策略数:2
+  Tricks:3 | Pitfalls:1
+    - [high] 特征类型转换与内存缩减: 使用Polars的reduce_memory_usage_pl函数，根据列的最小最大值将整数类型降为Int8/16/32/64，浮点降为Float32；将日期字
+    - [high] 静态表合并与字段处理: 读取train/test下的static_0_* parquet文件，对预定义的日期列（如datefirstoffer_1144D等）使用str.to_date
+    - Trick: 多模型集成与权重调优 → 复制多个外部最佳kernel的推理脚本，分别生成submission，然后通过调整各submission的融合权重（如LB 0.621版本调整权重后提升至0.5
+    - Trick: 使用Polars降低内存 → 采用Polars库替代Pandas，通过按需降位整数/浮点类型、延迟扫描parquet文件，减少内存占用。
+    - Pitfall: 未在Notebook中直接实现特征工程与模型训练，仅依赖外部脚本
+
+【方案15】比赛:home-credit-credit-risk-model-stability | Notebook:home-credit-baseline
+  场景:基于多表聚合特征和LightGBM的信用风险模型稳定性基线
+  数据类型:多表（主表+静态表+深度1/2子表） | 样本量:大（Kaggle比赛，数十万至百万级） | 不平衡:信用风险场景常见不平衡，正负样本比例未明确但通常<10%正样本
+  CV:StratifiedGroupKFold（声明但未在后续训练代码中体现，可能是框架预设） | folds:5
+  LGB参数:{}
+  XGB参数:{}
+  集成:VotingModel（预拟合模型投票平均） | 将多个已训练模型的预测概率取平均作为最终预测，简单有效，无需重新训练
+  特征策略数:5
+  Tricks:3 | Pitfalls:2
+    - [high] 多表深度聚合特征: 对depth_1、depth_2的子表按case_id分组，对数值型(末尾P/A)、日期型(末尾D)、字符串型(末尾M)、其他型(末尾T/L)和分组计数列(含n
+    - [high] 日期相对化: 将所有日期列(末尾D)减去date_decision，转换为距离决策日的天数，并转为Float32
+    - [medium] 时间衍生特征: 从date_decision中提取month_decision和weekday_decision
+    - Trick: 基于列名后缀的自动化类型推断与聚合 → 利用Home Credit数据列名后缀（P/A/D/M等）规则自动分类型聚合，无需手动逐个特征处理
+    - Trick: 深度聚合时只取最大值 → 对子表按case_id分组后，所有数值/日期/字符串列均取最大值(max)聚合，而非sum/mean等
+    - Pitfall: 字符串列唯一值>200直接删除可能丢失有用高基特征
+
+【方案16】比赛:home-credit-credit-risk-model-stability | Notebook:home-credit-crms-2024-eda-and-submission
+  场景:信贷违约预测，要求模型在时间维度上保持稳定性
+  数据类型:多表（base、static、credit_bureau等） | 样本量:大（训练集base表1526659条记录） | 不平衡:严重不平衡（目标变量正样本极少）
+  CV:未知（Notebook仅进行EDA，未展示建模CV） | folds:0
+  LGB参数:{}
+  XGB参数:{}
+  集成: | 
+  特征策略数:0
+  Tricks:3 | Pitfalls:0
+    - Trick: 使用Polars处理大文件 → 由于训练数据文件巨大（如train_base.csv约数百MB），用Polars替代Pandas进行高效读取和后续处理
+    - Trick: 预检查重复数据集 → 比较csv和parquet文件数量和大小，确认数据一致性
+
+【方案17】比赛:home-credit-credit-risk-model-stability | Notebook:home-credit-lgb-cat-ensemble
+  场景:多表时序信用风险建模，关注模型稳定性
+  数据类型:多表（base、depth_0、depth_1、depth_2） | 样本量:大（数十万至百万级） | 不平衡:正负样本比例约1:10（信用风险典型不平衡）
+  CV:时序交叉验证（TimeSeriesSplit based on WEEK_NUM） | folds:5
+  LGB参数:{}
+  XGB参数:{}
+  集成:加权平均（或简单平均），权重由验证集AUC确定 | 两个模型在特征非线性处理和类别变量上互补，融合提升稳定性
+  特征策略数:5
+  Tricks:4 | Pitfalls:3
+    - [high] 数值聚合特征: 对每张子表（depth=1,2）按case_id分组，对数值型列（后缀P/A）计算max、last、mean
+    - [high] 日期偏移特征: 将日期列（后缀D）与date_decision相减，转换为天数差；同时提取month和weekday
+    - [medium] 类别特征筛选: 删除唯一值数量为1或超过200的字符串列（后缀M）
+    - Trick: Polars高速数据读取与处理 → 使用Polars替代Pandas进行parquet读取、类型转换、聚合，并行计算
+    - Trick: 多表深度聚合 → 将depth=1和depth=2的子表按case_id聚合为单行特征，保留最大值、最后值、均值
+    - Pitfall: 内存溢出（OOM）
+
+【方案18】比赛:home-credit-credit-risk-model-stability | Notebook:home-credit-lgb-more-robust
+  场景:信贷风控多表聚合特征工程，使用LightGBM建模，注重模型稳健性
+  数据类型:多表（深度0/1/2的多张parquet表，通过case_id关联） | 样本量:中（Kaggle比赛规模，约数十万样本） | 不平衡:未明确，但使用SMOTE暗示存在一定不平衡
+  CV:未见明确代码，推测使用时间序列切分或GroupKFold（因为WEEK_NUM列存在） | folds:5（常见默认）
+  LGB参数:{}
+  XGB参数:{}
+  集成: | 
+  特征策略数:9
+  Tricks:6 | Pitfalls:4
+    - [high] 数值列聚合特征（max/last/mean）: 对每张子表按case_id分组，对后缀为'P'或'A'的数值列分别取max、last、mean
+    - [medium] 日期列聚合特征（max/last/mean）: 对后缀为'D'的日期列聚合max/last/mean，并计算与date_decision的天数差
+    - [medium] 类别列聚合特征（max/last）: 对后缀为'M'的字符串列取max和last聚合（实际上max对字符串取字典序最大，last取分组内最后一个）
+    - Trick: Polars高速内存计算 → 使用polars代替pandas进行数据读取、类型转换、聚合和合并，利用其惰性计算和高效内存管理
+    - Trick: 深度分层聚合（depth 0/1/2） → 对多张不同深度（原始表、一级聚合表、二级聚合表）分别聚合后与基础表左连接
+    - Pitfall: 高缺失率列直接删除可能丢失信息
+
+【方案19】比赛:home-credit-credit-risk-model-stability | Notebook:lgb-cat-ensemble-stacking
+  场景:多表信用风险模型稳定性预测，特征来自多个深度（base、depth_0、depth_1、depth_2）并聚合为单表
+  数据类型:多表（base + 多张静态/动态表） | 样本量:大（训练集有数十万至百万级样本，多个辅助表） | 不平衡:严重不平衡，正样本占比很低（信贷违约典型情况）
+  CV:TimeSeriesSplit（时间序列交叉验证） | folds:5
+  LGB参数:{}
+  XGB参数:{}
+  集成:Stacking（堆叠） | LightGBM擅长处理高维稀疏及数值特征，CatBoost擅长处理类别特征；二者差异性能提升泛化能力；Stacking结合二者预测结果作为元特征，进一步拟合最终预测
+  特征策略数:6
+  Tricks:4 | Pitfalls:4
+    - [high] 深度聚合特征（Max聚合）: 对depth_1和depth_2层的数据按case_id分组，对数值型（P/A结尾）、日期型（D结尾）、字符串型（M结尾）、其他型（T/L结尾）和分组计数列（n
+    - [high] 日期差特征: 将所有以D结尾的日期列减去date_decision，得到距离决策日期的天数差，并删除原始日期列和MONTH列
+    - [medium] 列筛选（缺失率 > 70% 删除）: 遍历所有非关键列（target、case_id、WEEK_NUM），计算缺失率，若大于0.7则删除该列
+    - Trick: 多表聚合时仅使用Max聚合 → 对每个case_id下的多条记录（如历史征信、税务登记）仅取最大值，而非mean/std等统计量
+    - Trick: 日期差相对化 + 删除绝对日期 → 将所有日期转换为相对于决策日期date_decision的天数差，并删除原始日期列
+    - Pitfall: 日期差特征可能产生负值（当其他日期在决策日期之后）
+
+【方案20】比赛:home-credit-credit-risk-model-stability | Notebook:votingclassifier-home-credit
+  场景:信贷风险模型稳定性评估，多表时序数据，使用Polars高效聚合特征
+  数据类型:多表 | 样本量:大（多个parquet文件，训练集含base、static、depth_1/2等多张表） | 不平衡:未知（原比赛通常存在不平衡）
+  CV:未知（代码截断，未展示CV部分） | folds:5
+  LGB参数:{}
+  XGB参数:{}
+  集成:VotingClassifier（根据notebook标题推测，但未看到具体实现） | 
+  特征策略数:5
+  Tricks:3 | Pitfalls:2
+    - [high] 日期偏移特征: 对日期列减去date_decision，转换为天数差，再删除原始日期列
+    - [high] 类型后缀分组聚合（max）: 按case_id分组，对不同后缀（P/A数值、D日期、M字符、T/L其他、num_group计数）分别取max聚合
+    - [medium] 低基数/高基数字符串过滤: 删除唯一值数量为1或大于200的字符串列
+    - Trick: Polars高效读取与聚合 → 使用Polars代替Pandas读取parquet，group_by聚合采用lazy/向量化操作，避免内存溢出
+    - Trick: 多表分批读取与垂直合并 → 使用glob匹配多个parquet文件，分批读取后通过pl.concat垂直合并，并用unique去重
+    - Pitfall: GPU模式随机性导致结果不可复现
+
+【方案21】比赛:home-credit-default-risk | Notebook:automated-feature-engineering-basics
+  场景:多表关联数据的自动特征工程
+  数据类型:多表 | 样本量:小（仅使用前1000行进行演示） | 不平衡:未明确说明，比赛数据通常负样本占多数（约92%为0，8%为1）
+  CV:未在Notebook中明确指定，常见实践为StratifiedKFold | folds:5
+  LGB参数:{}
+  XGB参数:{}
+  集成: | 
+  特征策略数:1
+  Tricks:2 | Pitfalls:2
+    - [high] 深度特征合成（DFS）自动生成聚合与转换特征: 定义实体集（EntitySet），将各表添加为实体并指定索引和关系，调用ft.dfs()自动计算每个子表相对于父表的统计聚合（如均值、最大值、标准差、计数）和转
+    - Trick: 限制数据量为前1000行加速原型验证 → 对每个表按SK_ID_CURR排序后仅保留前1000行，使自动特征工程能在Kaggle Kernel时间内完成
+    - Trick: 利用Featuretools定义实体关系自动生成特征 → 将application_train设为目标实体，bureau、previous、cash等作为子实体，通过ft.dfs一次性生成多表聚合特征
+    - Pitfall: 特征数量爆炸导致计算和内存压力
+
+【方案22】比赛:home-credit-default-risk | Notebook:automated-model-tuning
+  场景:基于Hyperopt贝叶斯优化的梯度提升机超参数自动调优
+  数据类型:多表（application, bureau, previous等，经特征工程后合并为单表） | 样本量:中（约30万） | 不平衡:正负样本比例约1:10
+  CV:K折交叉验证 | folds:5
+  LGB参数:{}
+  XGB参数:{}
+  集成: | 
+  特征策略数:0
+  Tricks:2 | Pitfalls:1
+    - Trick: 贝叶斯优化替代网格/随机搜索 → 使用Hyperopt的Tree Parzen Estimator算法构建代理函数，根据历史评估结果选择下一组超参数，重点关注表现好的区域
+    - Trick: 定义目标函数为最小化负的交叉验证分数 → 目标函数接收超参数，训练模型并返回负的AUC或logloss，以便优化算法最小化
+    - Pitfall: 贝叶斯优化依赖初始随机采样，结果可能不稳定
+
+【方案23】比赛:home-credit-default-risk | Notebook:feature-selection-with-null-importances
+  场景:利用目标置换检验评估特征重要性的显著性，从大量特征中筛选出真正与目标相关的特征
+  数据类型:单表 | 样本量:大 | 不平衡:正负样本比例约1:9
+  CV:全数据训练（无交叉验证） | folds:1
+  LGB参数:{"objective": "binary", "boosting_type": "rf", "subsample": 0.623, "colsample_bytree": 0.7, "num_leaves": 127, "max_depth": 8, "bagging_freq": 1, "n_jobs": 4, "num_boost_round": 200}
+  XGB参数:{}
+  集成: | 
+  特征策略数:1
+  Tricks:1 | Pitfalls:1
+    - [high] null_importance_score: 对每个特征，计算实际重要性（原始目标）与零分布（多次打乱目标后的重要性分布）的比值，如log(实际重要性/零分布75分位数)，或实际重要性超过零分布均值的倍数
+    - Trick: Target Permutation Feature Importance → 通过多次随机打乱目标变量，生成特征重要性的零分布，将原始特征重要性与之对比，筛选出统计显著的特征
+    - Pitfall: 计算耗时：80次全数据训练LightGBM随机森林模式，每次200轮
+
+【方案24】比赛:home-credit-default-risk | Notebook:fork-of-fork-lightgbm-with-simple-features-cee847
+  场景:多源信贷数据风控建模，融合静态申请表、征信局账户及历史申请行为特征
+  数据类型:多表 | 样本量:大（训练集约30万，测试集约5万） | 不平衡:约8:1（正样本8%，负样本92%）
+  CV:StratifiedKFold 分层5折 | folds:5
+  LGB参数:{"n_estimators": 10000, "learning_rate": 0.02, "num_leaves": 31, "colsample_bytree": 0.8, "subsample": 0.8, "max_depth": -1, "reg_alpha": 0.001, "reg_lambda": 0.1, "min_split_gain": 0.0, "min_child_we
+  XGB参数:{}
+  集成: | 
+  特征策略数:9
+  Tricks:5 | Pitfalls:3
+    - [high] 比率特征（信用/年金、信用/商品价等）: AMT_CREDIT / AMT_ANNUITY, AMT_CREDIT / AMT_GOODS_PRICE 等
+    - [medium] 文档标志峰度特征: 对多列FLAG_DOC特征计算峰度（kurtosis）
+    - [high] 收入按组织类型分组中位数映射: 先计算各ORGANIZATION_TYPE下的AMT_INCOME_TOTAL中位数，再映射回原行
+    - Trick: 将365243替换为NaN → 将DAYS_EMPLOYED中的特殊值365243（代表无业/异常）视为缺失值
+    - Trick: 删除大量低信息量FLAG_DOC特征 → 直接删除了'FLAG_DOCUMENT_2'到'FLAG_DOCUMENT_21'共20个二进制特征
+    - Pitfall: DAYS_EMPLOYED中的365243未替换前直接使用会导致异常杠杆
+
+【方案25】比赛:home-credit-default-risk | Notebook:good-fun-with-ligthgbm
+  场景:多表聚合信贷违约预测
+  数据类型:多表（7张表）聚合为单表 | 样本量:中（训练集约30万，测试集约5万） | 不平衡:正样本约8%，负样本约92%
+  CV:KFold | folds:5
+  LGB参数:{"n_estimators": 4000, "learning_rate": 0.03, "num_leaves": 30, "colsample_bytree": 0.8, "subsample": 0.9, "max_depth": 7, "reg_alpha": 0.1, "reg_lambda": 0.1, "min_split_gain": 0.01, "min_child_weigh
+  XGB参数:{}
+  集成: | 
+  特征策略数:6
+  Tricks:3 | Pitfalls:3
+    - [high] bureau_balance统计特征: 对bureau_balance表进行独热编码（STATUS字段），按SK_ID_BUREAU分组计算均值，生成avg_buro_*特征，再与bureau表左连接
+    - [high] bureau统计特征: 对bureau表的类别特征（CREDIT_ACTIVE, CREDIT_CURRENCY, CREDIT_TYPE）进行独热编码，与历史平均特征合并，然后按SK
+    - [high] previous_application统计特征: 对所有类别特征独热编码，按SK_ID_CURR分组求均值，并统计SK_ID_PREV数量作为计数特征
+    - Trick: 辅助表聚合平均策略 → 对bureau_balance、bureau、previous_application、POS_CASH、credit_card_balance、install
+    - Trick: 计数特征 → 在每张辅助表中统计每个SK_ID_CURR对应的SK_ID_PREV数量，作为特征加入（如buro_full中的SK_ID_BUREAU被重新赋值为计数）
+    - Pitfall: 未使用分层交叉验证
+
+【方案26】比赛:home-credit-default-risk | Notebook:home-credit-complete-eda-feature-importance
+  场景:信贷风控场景下的多表数据探索与特征重要性分析
+  数据类型:多表 | 样本量:中 | 不平衡:正样本（偿还贷款）约92%，负样本（违约）约8%
+  CV:未使用 | folds:?
+  LGB参数:{}
+  XGB参数:{}
+  集成: | 
+  特征策略数:1
+  Tricks:1 | Pitfalls:1
+    - [high] 特征重要性排序（随机森林）: 使用随机森林模型对全量训练特征拟合，提取feature_importances_属性得到排序
+    - Trick: 基于随机森林的特征重要性可视化 → 训练随机森林模型后，绘制特征重要性条形图，识别出对违约预测贡献最大的特征（如EXT_SOURCE等）
+    - Pitfall: 未进行特征交叉和聚合（仅依赖原始单表特征）
+
+【方案27】比赛:home-credit-default-risk | Notebook:home-credit-default-risk-extensive-eda
+  场景:预测借贷申请人是否会违约，基于客户历史信贷数据
+  数据类型:多表 | 样本量:中 | 不平衡:高度不平衡（约92%正常还款，8%违约）
+  CV:? | folds:?
+  LGB参数:{}
+  XGB参数:{}
+  集成:? | 
+  特征策略数:0
+  Tricks:0 | Pitfalls:0
+
+【方案28】比赛:home-credit-default-risk | Notebook:homecreditrisk-extensive-eda-baseline-0-772
+  场景:信用违约风险预测，多源异构数据（应用信息、征信信息、历史借贷等），二分类不平衡问题
+  数据类型:多表 | 样本量:大（训练集307511条） | 不平衡:约91%正类（0），9%负类（1）
+  CV:未明确说明 | folds:?
+  LGB参数:{}
+  XGB参数:{}
+  集成: | 
+  特征策略数:1
+  Tricks:1 | Pitfalls:0
+    - [high] 类别特征标签编码: 对分类变量使用LabelEncoder转换为数值
+    - Trick: EDA可视化驱动特征理解 → 通过大量分布图和违约率对比，分析各特征与目标的关系
+
+【方案29】比赛:home-credit-default-risk | Notebook:intro-to-model-tuning-grid-and-random-search
+  场景:使用网格搜索和随机搜索对LightGBM进行超参数调优，数据集为结构化分类问题，样本量小（10000行）
+  数据类型:多表（原始比赛为多表，但本notebook使用了预处理后的子集） | 样本量:小（10000行） | 不平衡:未明确，但原始比赛正负样本比例严重不平衡（约8%正样本）
+  CV:留出法（train_test_split） | folds:1
+  LGB参数:{}
+  XGB参数:{}
+  集成: | 
+  特征策略数:0
+  Tricks:2 | Pitfalls:1
+    - Trick: 使用LightGBM加速GBM训练 → 选用LightGBM库而非Scikit-Learn实现，因其更快的训练速度和更好的性能
+    - Trick: 网格搜索与随机搜索结合使用 → 先使用网格搜索小范围探索，再使用随机搜索大范围快速搜索
+    - Pitfall: 在测试集上多次调优导致过拟合
+
+【方案30】比赛:home-credit-default-risk | Notebook:introduction-to-feature-selection
+  场景:多表关联数据手工特征工程后，通过去除共线性、高缺失率、模型特征重要性等方法进行特征选择，减少冗余噪声，提升模型泛化性能
+  数据类型:多表（application, bureau, bureau_balance, previous, cash, credit, installments） | 样本量:小（演示用nrows=1000），全量数据大 | 不平衡:未明确说明，典型信用违约场景中正样本比例较低
+  CV:未明确指定（代码中导入train_test_split和KFold，但未在特征选择部分展示具体使用） | folds:5
+  LGB参数:{}
+  XGB参数:{}
+  集成: | 
+  特征策略数:3
+  Tricks:4 | Pitfalls:2
+    - [high] 去除共线性特征: 计算特征间Pearson相关系数矩阵，取绝对值，对任意一对相关系数>0.9的特征，删除其中一个（保留与目标相关性高的或随机）
+    - [high] 去除高缺失率特征: 设定缺失率阈值（如50%），删除缺失比例超过该阈值的特征
+    - [high] 基于模型特征重要性选择: 训练一个LightGBM模型，获取特征重要性（如gain或split），只保留重要性排名前k个特征（或按累计重要性阈值）
+    - Trick: 合并多表时避免重复列 → 通过集合运算找出只属于bureau和只属于previous的特征，合并时仅使用不重复列，并在merge时指定on='SK_ID_CURR'
+    - Trick: 对齐训练集和测试集列 → 使用pandas的align方法（join='inner'）确保训练和测试数据框列完全一致，避免因one-hot编码导致列不匹配
+    - Pitfall: 手工特征工程中意外创建了基于SK_ID_CURR的特征
+
+【方案31】比赛:home-credit-default-risk | Notebook:introduction-to-manual-feature-engineering
+  场景:多表数据手动特征工程，从bureau和bureau_balance表聚合统计特征
+  数据类型:多表 | 样本量:大 | 不平衡:正样本远多于负样本，典型信贷违约不平衡数据
+  CV:未指定（Notebook仅进行特征工程，未涉及建模验证） | folds:0
+  LGB参数:{}
+  XGB参数:{}
+  集成: | 
+  特征策略数:2
+  Tricks:2 | Pitfalls:2
+    - [low] previous_loan_counts: 对bureau表按SK_ID_CURR分组，统计每个客户在其它金融机构的贷款记录数（SK_ID_BUREAU计数），左连接至训练集，缺失值填0
+    - [medium] bureau_numeric_agg: 对bureau表中所有数值列按SK_ID_CURR分组，计算mean, min, max等统计量，生成多个聚合特征并merge到训练集（代码略，Notebook
+    - Trick: 手动生成尽可能多的特征，让模型自动选择重要特征 → 利用groupby+agg+merge批量生成统计特征，不依赖领域知识，降低特征筛选压力
+    - Trick: 使用KDE图与皮尔逊相关系数快速评估新特征 → 定义kde_target函数，绘制正负样本分布密度图并输出相关系数，辅助判断特征区分能力
+    - Pitfall: 手动特征工程过程繁琐且易出错
+
+【方案32】比赛:home-credit-default-risk | Notebook:lighgbm-with-selected-features
+  场景:信贷风险违约预测，多表聚合特征+LightGBM，通过多次训练剔除不重要特征
+  数据类型:多表（application, bureau, previous_application, installment_payments, credit_card_balance等） | 样本量:大（约30万训练样本） | 不平衡:正负样本比例约为8%（违约）:92%（正常）
+  CV:StratifiedKFold (分层K折交叉验证) | folds:5
+  LGB参数:{"objective": "binary", "metric": "auc", "boosting_type": "gbdt", "num_leaves": 255, "learning_rate": 0.02, "feature_fraction": 0.8, "bagging_fraction": 0.8, "bagging_freq": 5, "verbose": 0, "num_thre
+  XGB参数:{}
+  集成: | 
+  特征策略数:3
+  Tricks:2 | Pitfalls:2
+    - [high] 特征选择（剔除低重要性特征）: 使用LightGBM多次训练（例如5折交叉验证），记录每个特征在每折中的重要性（如'gain'或'split'），剔除在所有折中重要性排名都低于阈值或重要性值为
+    - [high] 聚合统计特征（bureau/credit_card等）: 对客户的其他信用记录（bureau、信用卡余额、历史贷款等）按客户ID进行分组，计算数值字段的均值、最大值、最小值、总和、方差等统计量，以及分类字段的计数、占比
+    - [medium] 比率特征（NEW_RATIO_*）: 将bureau或previous_application中相关指标做除法得到比率，例如NEW_RATIO_BURO_AMT_CREDIT_SUM_DEBT_ME
+    - Trick: 基于多次训练的特征重要性剔除 → 进行多次（例如5折）LightGBM训练，记录每个特征在每折中的重要性（通常用'split'或'gain'），仅保留在所有折中至少出现过一次重要性的特征。本文列
+    - Trick: 使用预训练好的特征列表（forked from excellent kernel） → 直接复用了顶尖kernel中的特征集合，并在此基础上添加了少量新特征。避免从头探索大量特征工程。
+    - Pitfall: 特征聚合时可能引入未来信息
+
+【方案33】比赛:home-credit-default-risk | Notebook:lightgbm-with-simple-features
+  场景:多表聚合特征工程+LGBM分类器，用于信用贷款违约预测，核心思路是分组聚合统计量（min/max/mean/sum/var）和比率特征，并对信贷活跃状态和应用审批状态进行细分聚合。
+  数据类型:多表（application、bureau、bureau_balance、previous_application、installments_payments、credit_card_balance） | 样本量:大（训练集约307,000条，测试集约48,744条） | 不平衡:高度不平衡，正样本（违约）约占8%，负样本约占92%
+  CV:标准K折交叉验证（KFold） | folds:5
+  LGB参数:{"boosting_type": "gbdt", "objective": "binary", "metric": "auc", "num_leaves": 31, "learning_rate": 0.1, "n_estimators": 100}
+  XGB参数:{}
+  集成: | 
+  特征策略数:9
+  Tricks:5 | Pitfalls:4
+    - [medium] DAYS_EMPLOYED_PERC: DAYS_EMPLOYED / DAYS_BIRTH
+    - [high] INCOME_CREDIT_PERC: AMT_INCOME_TOTAL / AMT_CREDIT
+    - [high] ANNUITY_INCOME_PERC: AMT_ANNUITY / AMT_INCOME_TOTAL
+    - Trick: 比率特征构造 → 创建收入/信贷、年收入占比、人均收入等比率特征，代替原始绝对值
+    - Trick: 信贷状态子集聚合 → 在bureau表中对Active和Closed信贷分别做聚合，在previous_application中对Approved和Refused分别做聚合
+    - Pitfall: 特征过多导致过拟合
+
+【方案34】比赛:home-credit-default-risk | Notebook:start-here-a-gentle-introduction
+  场景:信贷贷款违约二分类预测，使用主表建立基线模型
+  数据类型:多表（7个数据源），本笔记本仅使用主表application_train/application_test | 样本量:大（历史贷款申请数据，具体数量未给出） | 不平衡:正样本（违约）比例较低（文中提示类别不平衡）
+  CV:不详（笔记本未提及具体交叉验证方式） | folds:5
+  LGB参数:{}
+  XGB参数:{}
+  集成: | 
+  特征策略数:0
+  Tricks:0 | Pitfalls:0
+
+【方案35】比赛:ieee-fraud-detection | Notebook:eda-and-models
+  场景:信用卡交易欺诈检测，二分类，高度不平衡
+  数据类型:多表（transaction和identity表） | 样本量:大（>50万条交易） | 不平衡:高度不平衡，正样本（欺诈）占比极低
+  CV:StratifiedKFold（分层K折交叉验证） | folds:5
+  LGB参数:{}
+  XGB参数:{}
+  集成: | 
+  特征策略数:1
+  Tricks:3 | Pitfalls:1
+    - [high] 内存优化: 遍历数值列，根据最小/最大值自动降级数据类型（int8/16/32/64, float32/64）
+    - Trick: 快速AUC计算 → 使用numba jit加速AUC计算，替代sklearn的慢速实现
+    - Trick: 内存优化函数 → 根据数据范围自动转换数据类型，减少内存占用
+    - Pitfall: 数据泄露风险：多表合并时可能引入未来信息
+
+【方案36】比赛:ieee-fraud-detection | Notebook:extensive-eda-and-modeling-xgb-hyperopt
+  场景:信用卡交易欺诈检测，二分类问题，类别严重不平衡
+  数据类型:多表（交易表+身份表，通过TransactionID连接） | 样本量:大（训练集约59万条交易，部分有身份信息） | 不平衡:正样本（欺诈）约3.5%，负样本约96.5%
+  CV:StratifiedKFold | folds:5
+  LGB参数:{}
+  XGB参数:{"final_params": null, "tuning_order": null, "most_sensitive_params": null}
+  集成: | 
+  特征策略数:0
+  Tricks:3 | Pitfalls:0
+    - Trick: 内存优化 → 使用reduce_mem_usage函数根据数值范围将int/float类型转换为更小的子类型（如int8、float16）
+    - Trick: EDA可视化辅助理解特征分布 → 使用countplot、barplot等绘制目标分布、交易金额分布，以及后续核密度图等
+
+【方案37】比赛:ieee-fraud-detection | Notebook:feature-engineering-lightgbm
+  场景:金融交易欺诈检测，多表合并，高维类别特征与数值特征混合
+  数据类型:多表（交易表与身份信息表通过TransactionID左合并） | 样本量:大（训练集约59万行，测试集约50万行） | 不平衡:严重不平衡，正样本（欺诈）占比约3.5%
+  CV:未明确指定（推测为时间序列划分或简单KFold） | folds:5
+  LGB参数:{}
+  XGB参数:{}
+  集成: | 
+  特征策略数:7
+  Tricks:4 | Pitfalls:4
+    - [high] 设备信息解析与品牌聚合: 从DeviceInfo列按'/'分割提取device_name和device_version；将常见手机品牌（Samsung, Motorola, LG等）映射
+    - [medium] 操作系统与浏览器版本解析: 从id_30中按空格分割提取操作系统名称和版本号；从id_31中按空格分割提取浏览器名称和版本号
+    - [medium] 屏幕分辨率解析: 从id_33中按'x'分割提取screen_width和screen_height
+    - Trick: 设备品牌聚合为Top品牌+Others → 将出现次数低于200的设备名称统一替换为'Others'，减少稀疏性
+    - Trick: 字符串分割解析复合字段 → 对DeviceInfo, id_30, id_31, id_33等使用str.split提取子成分作为新特征
+    - Pitfall: 初始合并方式错误（左合并索引未对齐）
+
+【方案38】比赛:ieee-fraud-detection | Notebook:fraud-complete-eda
+  场景:在线交易欺诈检测，二分类任务，大规模高维不平衡数据
+  数据类型:多表（transaction和identity，通过TransactionID连接） | 样本量:大 | 不平衡:欺诈样本占比极低（典型欺诈场景）
+  CV:StratifiedKFold | folds:5
+  LGB参数:{}
+  XGB参数:{}
+  集成: | 
+  特征策略数:0
+  Tricks:2 | Pitfalls:2
+    - Trick: 内存减少（Reduce memory usage） → 将float64类型的特征转换为float32或更低精度，以降低内存占用
+    - Trick: PCA降维 → 使用主成分分析对高维特征进行降维
+    - Pitfall: 时间泄露风险
+
+【方案39】比赛:ieee-fraud-detection | Notebook:gmean-of-low-correlation-lb-0-952x
+  场景:多模型集成，利用低相关性模型进行几何平均提升泛化
+  数据类型:单表（仅使用其他模型输出概率） | 样本量:中（Kaggle比赛典型规模） | 不平衡:严重不平衡（欺诈样本约3.5%）
+  CV:无（直接使用他人模型输出） | folds:0
+  LGB参数:{}
+  XGB参数:{}
+  集成:混合集成：1)低平均相关性的6个模型几何平均(GMEAN1)；2)基于逆相关性加权的几何平均(GMEAN2)；3)按分数加权的top模型加权平均(top_mean)；最后将三者以0.3:0.2:0.5权重组合 | 几何平均对异常值更鲁棒，低相关性模型提供互补信息，加权组合进一步稳定集成
+  特征策略数:0
+  Tricks:4 | Pitfalls:1
+    - Trick: 低平均相关性选择 → 计算所有模型输出之间的相关系数矩阵，对每个模型求平均相关系数，选择平均相关系数最低的6个模型进行几何平均集成
+    - Trick: 加权几何平均（基于逆相关性） → 从相关系数矩阵中选取低于0.92且低于0.97的对，按逆序（相关性从低到高）赋予递减权重，对每对的概率取几何平均后加权求和
+    - Pitfall: 无（该Notebook仅做后处理集成）
+
+【方案40】比赛:ieee-fraud-detection | Notebook:ieee-fraud-detection-first-look-and-eda
+  场景:在线交易欺诈检测，数据含交易表和身份表，训练与测试按时间分割
+  数据类型:多表（交易表+身份表），时间序列（TransactionDT为时间增量） | 样本量:大（训练交易590540条，身份表144233条） | 不平衡:严重不平衡（欺诈比例约3.5%）
+  CV:时间序列交叉验证（建议，未实现） | folds:5
+  LGB参数:{}
+  XGB参数:{}
+  集成: | 
+  特征策略数:0
+  Tricks:3 | Pitfalls:2
+    - Trick: 时间分布可视化 → 绘制训练/测试的TransactionDT直方图和散点图，发现训练和测试为连续时间序列，中间有微小间隔
+    - Trick: Log变换改善分布展示 → 对TransactionAmt取自然对数后绘图，使长尾分布更清晰
+    - Pitfall: 忽视训练/测试的时间分割属性，使用随机K折交叉验证
+
+【方案41】比赛:ieee-fraud-detection | Notebook:ieee-fraud-xgboost-with-gpu-fit-in-40s
+  场景:快速GPU基线，欺诈检测二分类，多表合并后直接建模
+  数据类型:多表（交易表+身份表）合并 | 样本量:大（训练集约590K行） | 不平衡:高度不平衡（约3.5%正样本）
+  CV:None（全量训练） | folds:0
+  LGB参数:{}
+  XGB参数:{"n_estimators": 500, "max_depth": 9, "learning_rate": 0.05, "subsample": 0.9, "colsample_bytree": 0.9, "missing": -999, "random_state": 2019, "tree_method": "gpu_hist", "objective": "binary:logistic"
+  集成: | 
+  特征策略数:2
+  Tricks:3 | Pitfalls:2
+    - [high] 缺失值填充（-999）: 所有数值和类别特征统一填充常数-999
+    - [high] 类别特征标签编码: 对dtype为object的列，合并训练和测试集的类别后进行LabelEncoder转换
+    - Trick: 使用 gpu_hist 树方法加速 → 设置 tree_method='gpu_hist'，利用GPU并行计算直方图近似算法，大幅缩短训练时间
+    - Trick: 及时释放不再使用的中间变量以降低内存占用 → 在合并数据后立即删除原始DataFrame（如train_transaction, train_identity等），减少峰值内存
+    - Pitfall: GPU内存溢出
+
+【方案42】比赛:ieee-fraud-detection | Notebook:ieee-lgb-bayesian-opt
+  场景:带有身份信息的交易欺诈检测，特征维度高，存在大量缺失值，类别不平衡。
+  数据类型:多表（交易表与身份表通过TransactionID左连接合并） | 样本量:大（训练集约59万，测试集约50万） | 不平衡:严重不平衡（欺诈样本占比约3.5%）
+  CV:StratifiedKFold | folds:5
+  LGB参数:{}
+  XGB参数:{}
+  集成: | 
+  特征策略数:3
+  Tricks:3 | Pitfalls:1
+    - [medium] nulls1: 计算每行全部特征的缺失值个数
+    - [high] P_emaildomain_bin / R_emaildomain_bin: 将邮件域名映射为统一品牌类别（如gmail→google）
+    - [medium] P_emaildomain_suffix / R_emaildomain_suffix: 提取邮件域名的顶级后缀，并将美国常用后缀（com, net, edu）合并为us
+    - Trick: 贝叶斯超参数优化 → 使用BayesianOptimization库对LGB关键参数进行自动调优，基于交叉验证AUC最大化
+    - Trick: 缺失值统计特征 → 构造每行缺失值总数作为新特征，聚合信息泄露信号
+    - Pitfall: 未进行严格的时间序列切分
+
+【方案43】比赛:ieee-fraud-detection | Notebook:ieee-lgbm-with-groupkfold-cv
+  场景:基于时间分组的信用卡交易欺诈检测
+  数据类型:单表（经特征工程合并后的交易与身份信息） | 样本量:大 | 不平衡:严重不平衡，正样本（欺诈）比例极低
+  CV:GroupKFold | folds:本地测试(NFOLDS=4)，正式训练(NFOLDS=6)
+  LGB参数:{"objective": "binary", "boosting_type": "gbdt", "metric": "auc", "n_jobs": -1, "learning_rate": 0.007, "num_leaves": 256, "max_depth": -1, "tree_learner": "serial", "colsample_bytree": 0.5, "subsampl
+  XGB参数:{}
+  集成: | 
+  特征策略数:1
+  Tricks:4 | Pitfalls:0
+    - [high] 外部特征工程: 从外部pkl文件加载预处理好的特征（包括EDA和特征构造），并在训练前剔除'remove_features'列表中的无用特征
+    - Trick: GroupKFold按时间分组 → 使用GroupKFold，依据日期月份'DT_M'列进行分组，保证同一月份的数据不被切分到不同折中，防止时间泄露
+    - Trick: OOF预测归一化 → 对每个fold的验证集预测进行min-max归一化后再存入oof数组，保持不同fold预测尺度一致
+
+【方案44】比赛:ieee-fraud-detection | Notebook:lgb-single-model-lb-0-9419
+  场景:基于交易和时间序列特征的二分类欺诈检测，含身份与交易多表融合，大规模数据，类别特征众多
+  数据类型:多表（交易表+身份表）合并为单表 | 样本量:大（训练集数十万级） | 不平衡:正样本（欺诈）占比约3.5%
+  CV:TimeSeriesSplit | folds:5
+  LGB参数:{"num_leaves": 491, "min_child_weight": 0.03454472573214212, "feature_fraction": 0.3797454081646243, "bagging_fraction": 0.4181193142567742, "min_data_in_leaf": 106, "objective": "binary", "max_depth"
+  XGB参数:{}
+  集成: | 
+  特征策略数:6
+  Tricks:5 | Pitfalls:3
+    - [medium] TransactionAmt_decimal: 取交易金额的小数部分乘以1000后取整：((TransactionAmt - TransactionAmt.astype(int)) * 1000).astyp
+    - [high] card1_count_full: 将训练集和测试集的card1合并后计算value_counts，再map回原特征
+    - [high] Transaction_day_of_week, Transaction_hour: 基于TransactionDT（秒）计算星期几（整除86400-1取模7）和小时（整除3600取模24）
+    - Trick: 手动筛选有用特征 → 通过领域知识和EDA预先定义useful_features列表，仅保留约300个特征，其余丢弃
+    - Trick: 计数编码（count encoding） → 对card1、id_34等特征计算其在训练+测试全集中的出现频次，作为新特征
+    - Pitfall: 直接使用默认LightGBM参数未调优
+
+【方案45】比赛:ieee-fraud-detection | Notebook:tackling-class-imbalance
+  场景:信贷或支付场景下的欺诈交易检测，正负样本极度不平衡
+  数据类型:多表（交易表+身份表） | 样本量:中（训练集约59万行） | 不平衡:正样本约3.5%（fraud占比低）
+  CV:单次Hold-out验证 | folds:1
+  LGB参数:{}
+  XGB参数:{"final_params": {}, "tuning_order": [], "most_sensitive_params": []}
+  集成: | 
+  特征策略数:1
+  Tricks:2 | Pitfalls:2
+    - [medium] 内存优化（类型压缩）: 遍历所有列，根据数值范围将int/float类型压缩至最小可用类型（如int8/float16），将object转为category
+    - Trick: 评价指标修正（Metric Trap规避） → 放弃准确率，改用混淆矩阵、精确率、召回率、F1分数；指出ROC-AUC不适合严重不平衡场景，推荐使用Precision-Recall曲线
+    - Trick: 过采样（Oversampling） → 对少数类（fraud）进行有放回重采样，使其样本数与多数类相等（n_samples=len(not_fraud)）
+    - Pitfall: 使用准确率（Accuracy）评估不平衡数据集
+
+【方案46】比赛:ieee-fraud-detection | Notebook:xgb-fraud-with-magic-0-9600
+  场景:信用卡欺诈检测，利用交易与身份信息，通过UID分组聚合特征提升模型性能
+  数据类型:多表（交易表与身份表左连接） | 样本量:大（约一百万行） | 不平衡:严重不均衡（欺诈样本占比极低）
+  CV:GroupKFold（由导入推断，但具体未在可见部分应用） | folds:5
+  LGB参数:{}
+  XGB参数:{"final_params": "未在可见内容中给出具体参数", "tuning_order": [], "most_sensitive_params": []}
+  集成:加权平均（1st place ensemble） | 三个模型互补，魔法特征对XGB提升明显，最终集成达到LB 0.9677
+  特征策略数:3
+  Tricks:2 | Pitfalls:2
+    - [high] D列归一化（时间差转过去时间点）: D_i = D_i - TransactionDT/(24*60*60)，其中D_i为原始时间差，再乘以-1（实际代码中仅减后未乘-1，但描述提到‘multip
+    - [medium] 类别特征因子化与数值特征移位: 类别特征：拼接train和test后factorize，转为int16。数值特征：减去最小值使非负，缺失填充-1（除TransactionAmt和Transac
+    - [very high] 魔法特征（Magic Features）: 通过UID（如card1等卡片标识）创建分组聚合特征（如均值）。详细函数被截断，但核心是：先定义UID，然后对每个交易计算所在组的特征均值、标准差等聚合统计量，
+    - Trick: UID分组聚合特征（Magic） → 针对每个UID（如card_id）计算其他特征的聚合统计量（如均值），然后将这些聚合特征加入模型，最后删除UID。
+    - Trick: D列归一化为过去时间点 → 将时间差D转换为固定时间点（减去当前时间戳对应的天数），消除时间趋势。
+    - Pitfall: D列未乘-1（描述与代码不一致）
+
+【方案47】比赛:porto-seguro-safe-driver-prediction | Notebook:2nd-place-lightgbm-solution
+  场景:汽车保险索赔预测，二分类，正样本严重不平衡（约3.6%）
+  数据类型:单表 | 样本量:大（约595,212行） | 不平衡:严重不平衡（正样本比例约3.6%）
+  CV:StratifiedKFold | folds:5
+  LGB参数:{"objective": "binary", "boosting_type": "gbdt", "learning_rate": 0.1, "num_leaves": 15, "max_bin": 256, "feature_fraction": 0.6, "verbosity": 0, "drop_rate": 0.1, "is_unbalance": false, "max_drop": 5
+  XGB参数:{}
+  集成:每个种子内5折预测平均，再对16个种子的平均结果取平均 | 多随机种子平均有效降低单次随机性导致的预测方差，提升CV稳定性和最终分数
+  特征策略数:5
+  Tricks:4 | Pitfalls:2
+    - [medium] 缺失值计数: 统计每行中值为-1的个数，作为新特征'missing'
+    - [low] 类别特征Label编码: 对所有cat特征使用LabelEncoder进行整数编码
+    - [high] 类别特征OneHot编码: 对Label编码后的cat特征进行OneHot编码，生成稀疏矩阵
+    - Trick: 多随机种子平均 → 使用16个不同随机种子，每个种子独立进行5折交叉验证，最终对16个种子的预测取平均
+    - Trick: 缺失值计数特征 → 统计每行中-1（缺失值）的个数作为新特征
+    - Pitfall: 频率计数特征使用了测试集信息
+
+【方案48】比赛:porto-seguro-safe-driver-prediction | Notebook:bayesian-optimization-of-xgboost-parameters
+  场景:二分类保险风险预测，使用贝叶斯优化调参XGBoost，类别特征独热编码，评估指标为AUC/Gini
+  数据类型:单表 | 样本量:中（原始训练集约60万行，笔记本仅用25%即约15万行） | 不平衡:正样本约3.6%，负样本约96.4%
+  CV:StratifiedShuffleSplit + 5折交叉验证（xgb.cv） | folds:5
+  LGB参数:{}
+  XGB参数:{"final_params": "未给出最优参数，仅搜索范围：max_depth(整数), gamma, min_child_weight, max_delta_step(整数), subsample(限制[0,1]), colsample_bytree(限制[0,1])", "base_params": {"booster": "gbtree", "eta": 0.1, "objective"
+  集成: | 
+  特征策略数:1
+  Tricks:3 | Pitfalls:2
+    - [high] 类别特征独热编码: 找出以'_cat'结尾的特征列，对训练+测试合并数据做pd.get_dummies，然后将原列删除
+    - Trick: 使用贝叶斯优化代替网格搜索调参 → 导入BayesianOptimization库，定义目标函数XGB_CV返回gini分数，指定参数范围，调用optimize方法迭代搜索
+    - Trick: 分层抽样只用25%数据训练 → 使用StratifiedShuffleSplit抽取25%训练数据（保持正负样本比例），减少计算量使笔记本能在Kaggle上运行完成
+    - Pitfall: Kaggle环境中cStringIO不可用，导致捕获输出的方法失效
+
+【方案49】比赛:porto-seguro-safe-driver-prediction | Notebook:data-preparation-exploration
+  场景:保险索赔预测的二元分类问题，正样本严重不平衡（占比3.645%），特征包括二进制、类别、连续/序数变量，缺失值统一用-1表示
+  数据类型:单表 | 样本量:大（训练集595212行） | 不平衡:正样本占比3.645%，负样本占比96.355%，严重不平衡
+  CV:not specified in notebook | folds:?
+  LGB参数:{}
+  XGB参数:{}
+  集成: | 
+  特征策略数:0
+  Tricks:3 | Pitfalls:2
+    - Trick: 欠采样处理不平衡 → 将正样本目标比例从3.645%提升至10%，通过计算欠采样率，随机选择target=0的部分样本，使训练集正样本比例达到期望值。
+    - Trick: 元数据管理 → 创建DataFrame存储每个变量的角色（input/target/id）、水平（binary/nominal/interval/ordinal）、是否保留、数
+    - Pitfall: 缺失值未显式处理
+
+【方案50】比赛:porto-seguro-safe-driver-prediction | Notebook:hyperparameter-grid-search-with-xgboost
+  场景:保险索赔预测-二分类不平衡数据，使用XGBoost进行超参数调优
+  数据类型:单表 | 样本量:中（约60万样本） | 不平衡:严重不平衡（正样本约3.6%）
+  CV:StratifiedKFold | folds:3
+  LGB参数:{}
+  XGB参数:{"fixed_params": {"learning_rate": 0.02, "n_estimators": 600, "objective": "binary:logistic", "nthread": 1}, "search_space": {"min_child_weight": [1, 5, 10], "gamma": [0.5, 1, 1.5, 2, 5], "subsample":
+  集成: | 
+  特征策略数:0
+  Tricks:4 | Pitfalls:3
+    - Trick: 使用随机网格搜索替代暴力网格搜索 → 设置param_comb=5，从405种组合中随机选取5种进行交叉验证，大幅减少时间
+    - Trick: 多线程并行搜索 → RandomizedSearchCV设置n_jobs=4，每个XGBoost使用nthread=1，并行执行不同参数组合的交叉验证
+    - Pitfall: 折数设为3导致结果不可靠
+
+【方案51】比赛:porto-seguro-safe-driver-prediction | Notebook:interactive-porto-insights-a-plot-ly-tutorial
+  场景:预测下一年度车险理赔概率的二分类问题，存在严重类别不平衡（正样本约3.6%），特征含大量缺失值（用-1表示），包含二元、类别和连续变量。
+  数据类型:单表 | 样本量:中（训练集约59万行） | 不平衡:约96.4%负样本 vs 3.6%正样本
+  CV:未涉及 | folds:5
+  LGB参数:{}
+  XGB参数:{}
+  集成: | 
+  特征策略数:0
+  Tricks:2 | Pitfalls:2
+    - Trick: 缺失值可视化（missingno） → 将-1替换为NaN，使用missingno.matrix()绘制缺失值矩阵，直观显示缺失模式，发现ps_reg_03等列缺失严重
+    - Trick: 数据类型快速统计（Counter） → 使用Counter(train.dtypes.values)统计各数据类型数量，发现仅int64和float64两种，便于后续特征分组
+    - Pitfall: 误认为isnull()检查无缺失，忽略-1代表缺失的编码
+
+【方案52】比赛:porto-seguro-safe-driver-prediction | Notebook:python-target-encoding-for-categorical-features
+  场景:二分类任务，高基数类别特征编码处理
+  数据类型:单表 | 样本量:中 | 不平衡:训练集target均值约0.036（极不平衡）
+  CV:StratifiedKFold (5折交叉验证) | folds:5
+  LGB参数:{}
+  XGB参数:{}
+  集成: | 
+  特征策略数:1
+  Tricks:3 | Pitfalls:3
+    - [high] target_encoding_with_smoothing: 对每个类别计算目标均值，通过sigmoid平滑函数平衡先验概率和类别均值，并添加噪声防止过拟合。公式：smoothing = 1/(1+exp(-(count-
+    - Trick: 目标编码平滑处理 → 使用sigmoid函数根据类别样本数量动态调节先验概率和类别均值的权重，min_samples_leaf控制阈值，smoothing控制平滑曲率
+    - Trick: 添加随机噪声 → 对编码后的特征乘以 (1 + noise_level * randn)，noise_level=0.01
+    - Pitfall: 目标编码直接应用于全训练集再划分验证集
+
+【方案53】比赛:porto-seguro-safe-driver-prediction | Notebook:xgb-classifier-upsampling-lb-0-283
+  场景:汽车保险索赔预测，严重类别不平衡（正样本约3.6%），高维混合型特征（数值、二元、类别）
+  数据类型:单表 | 样本量:中（训练集约59万行） | 不平衡:约1:27（正样本占比3.6%）
+  CV:StratifiedKFold | folds:5
+  LGB参数:{}
+  XGB参数:{"n_estimators": 200, "max_depth": 4, "objective": "binary:logistic", "learning_rate": 0.1, "subsample": 0.8, "colsample_bytree": 0.8, "eval_metric": "gini", "custom_eval": "gini_xgb"}
+  集成: | 
+  特征策略数:3
+  Tricks:4 | Pitfalls:2
+    - [high] 预筛选重要特征: 从原始57个特征中手动挑选34个（根据其他kernel的shadow重要性得分），并弃用calc类特征
+    - [medium] 交叉组合特征: 将两个特征的值转为字符串后拼接，再用LabelEncoder编码为新特征
+    - [high] 目标编码（平滑+噪声）: 对类别特征计算目标均值，用平滑公式（sigmoid）平衡类别均值与全局先验，并可选添加高斯噪声
+    - Trick: 手动特征重要性预筛选 → 参考其他kernel的shadow特征重要性得分，仅保留重要性较高的34个特征，丢弃calc类弱特征
+    - Trick: 带平滑的目标编码 → 使用Danielle Micci-Barreca论文中的平滑方法，对类别特征的目标均值进行贝叶斯收缩
+    - Pitfall: 目标编码在交叉验证中可能泄露未来信息
+
+【方案54】比赛:porto-seguro-safe-driver-prediction | Notebook:xgboost-cv-lb-284
+  场景:保险车险索赔预测，类别极度不平衡，需处理高基数类别特征并防止过拟合
+  数据类型:单表 | 样本量:中 | 不平衡:正样本比例极低（约3.6%）
+  CV:KFold | folds:5
+  LGB参数:{}
+  XGB参数:{"final_params": {"max_rounds": 400, "learning_rate": 0.07, "early_stopping_rounds": 50, "eval_metric": "gini", "optimize_rounds": false}, "tuning_order": ["设置较高MAX_ROUNDS和OPTIMIZE_ROUNDS=True观察每折最佳迭代
+  集成:? | 
+  特征策略数:3
+  Tricks:3 | Pitfalls:2
+    - [high] 目标编码（Target Encoding）: 对高基数类别特征，使用目标均值平滑编码，公式：encoded = prior*(1-smoothing) + category_mean*smoothing，其
+    - [medium] 组合特征（交叉特征）: 将两个重要特征（如'ps_reg_01'和'ps_car_02_cat'）进行组合，生成新特征。具体组合方式未展示，可能为简单乘积或拼接
+    - [high] 手动特征筛选: 基于现有模型的特征重要性（或影子特征重要性）手动选择35个特征，排除重要性低的特征
+    - Trick: 固定迭代轮次而非早停 → 不采用每折独立早停（选择最佳轮次），而是先通过OPTIMIZE_ROUNDS观察各折最佳迭代数，选取略高于最大值的固定轮次（如400）训练所有模型
+    - Trick: 目标编码带平滑和噪声 → 对高基数类别做目标编码，使用sigmoid平滑函数平衡先验和类别均值，同时对训练集编码值添加高斯噪声（noise_level=0.01）
+    - Pitfall: 使用每折最佳轮次的早停导致过拟合
+

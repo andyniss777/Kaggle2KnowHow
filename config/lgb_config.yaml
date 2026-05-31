@@ -1,0 +1,52 @@
+project:
+  name: baidu_map_202511
+  output_dir: ./output
+
+data:
+  # 数据路径（支持 parquet / csv）
+  train_path: ./data/merge_res_0425
+  data_format: parquet  # parquet 或 csv
+  id_columns:
+    - idcard
+    - phone
+  feature_pattern: "f*"        # 自动识别特征列的正则
+  exclude_features:            # 排除的特征
+    - f28
+    - f78
+    - f79
+    - f30
+  label_column: label
+  segment_column: user_type    # 分客群的列名
+  time_column: mon             # 时间列（用于时间窗口检查）
+  tag_column: tag              # 数据集标识列 (train/test/oot)
+
+modeling:
+  objective: binary
+  metric: auc
+  params:
+    num_leaves: 7
+    max_depth: 3
+    learning_rate: 0.02
+    feature_fraction: 0.9
+    bagging_fraction: 0.8
+    nthread: 24
+  num_boost_round: 200
+  early_stopping_rounds: 30
+  # 是否做贝叶斯调参
+  tuning: false
+  tuning_params:
+    n_trials: 50
+    search_space:
+      num_leaves: [15, 63, 127, 255]
+      min_data_in_leaf: [100, 500, 1000, 2000]
+      learning_rate: [0.01, 0.05, 0.1]
+      feature_fraction: [0.6, 0.8, 1.0]
+
+selection:
+  min_iv: 0.02
+  max_psi: 0.1
+  min_samples: 10000           # 客群最小样本量
+  min_label_uniques: 2         # 最少标签类别数
+
+human_in_loop: true            # 是否启用人工确认
+auto_yes: false                # 跳过所有确认（批量模式用）

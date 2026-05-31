@@ -1,0 +1,73 @@
+{
+  "competition": "ieee-fraud-detection",
+  "kernel_ref": "tackling-class-imbalance",
+  "scenario_tag": "信贷或支付场景下的欺诈交易检测，正负样本极度不平衡",
+  "data_characteristics": {
+    "data_type": "多表（交易表+身份表）",
+    "sample_size": "中（训练集约59万行）",
+    "imbalance_ratio": "正样本约3.5%（fraud占比低）",
+    "feature_count": "433（合并后原始特征）"
+  },
+  "feature_strategies": [
+    {
+      "name": "内存优化（类型压缩）",
+      "logic": "遍历所有列，根据数值范围将int/float类型压缩至最小可用类型（如int8/float16），将object转为category",
+      "why_it_works": "减少内存占用，加速训练，避免内存溢出",
+      "importance": "medium",
+      "code_snippet": "def reduce_mem_usage2(df): ... for col in df.columns: ... if col_type != object: c_min = df[col].min(); c_max = df[col].max(); 根据范围选择np.int8... else: df[col] = df[col].astype('category')"
+    }
+  ],
+  "cv_strategy": {
+    "method": "单次Hold-out验证",
+    "split_logic": "train_test_split(test_size=0.2, random_state=1)",
+    "leakage_prevention": "按行随机切分，未使用时间信息，存在未来信息泄露风险",
+    "n_folds": 1
+  },
+  "lgb_params": {},
+  "xgb_params": {
+    "final_params": {},
+    "tuning_order": [],
+    "most_sensitive_params": []
+  },
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "评价指标修正（Metric Trap规避）",
+      "description": "放弃准确率，改用混淆矩阵、精确率、召回率、F1分数；指出ROC-AUC不适合严重不平衡场景，推荐使用Precision-Recall曲线",
+      "gain": "避免模型误判（如假阴性导致真实欺诈未被拦截）",
+      "essence": "采用对少数类敏感的指标来衡量模型真实效果"
+    },
+    {
+      "trick": "过采样（Oversampling）",
+      "description": "对少数类（fraud）进行有放回重采样，使其样本数与多数类相等（n_samples=len(not_fraud)）",
+      "gain": "增加模型对少数类的关注度，缓解不平衡",
+      "essence": "复制少数类样本，简单且有效"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "使用准确率（Accuracy）评估不平衡数据集",
+      "why": "多数类占主导，模型即使全部预测为0也能获得高准确率，无法反映对少数类的识别能力",
+      "how_to_avoid": "改用精确率、召回率、F1、PR曲线或AUC-PR等对不平衡鲁棒的指标"
+    },
+    {
+      "what": "简单分层抽样未考虑时间顺序",
+      "why": "信用卡欺诈数据存在时间趋势，随机切分可能导致训练集包含未来信息",
+      "how_to_avoid": "按时间顺序划分训练集和验证集，或使用时间序列交叉验证"
+    }
+  ],
+  "applicable_when": [
+    "正负样本比例严重失衡（如<5%）",
+    "业务关注点在于识别少数类（如欺诈、异常交易）",
+    "数据充足或可进行重采样"
+  ],
+  "not_applicable_when": [
+    "少数类样本数量极少且成本极高，过采样可能导致过拟合",
+    "时间序列特性极强，需要严格顺序划分",
+    "模型部署时无法获得与训练时一致的特征分布（重采样带来的分布偏移）"
+  ]
+}

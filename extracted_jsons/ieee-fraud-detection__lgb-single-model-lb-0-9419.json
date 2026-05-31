@@ -1,0 +1,152 @@
+{
+  "competition": "ieee-fraud-detection",
+  "kernel_ref": "lgb-single-model-lb-0-9419",
+  "scenario_tag": "基于交易和时间序列特征的二分类欺诈检测，含身份与交易多表融合，大规模数据，类别特征众多",
+  "data_characteristics": {
+    "data_type": "多表（交易表+身份表）合并为单表",
+    "sample_size": "大（训练集数十万级）",
+    "imbalance_ratio": "正样本（欺诈）占比约3.5%",
+    "feature_count": "原始特征约400+，筛选后保留约300个有用特征"
+  },
+  "feature_strategies": [
+    {
+      "name": "TransactionAmt_decimal",
+      "logic": "取交易金额的小数部分乘以1000后取整：((TransactionAmt - TransactionAmt.astype(int)) * 1000).astype(int)",
+      "why_it_works": "欺诈交易可能具有异常精度模式，小数部分可捕捉人工构造金额",
+      "importance": "medium",
+      "code_snippet": "train['TransactionAmt_decimal'] = ((train['TransactionAmt'] - train['TransactionAmt'].astype(int)) * 1000).astype(int)"
+    },
+    {
+      "name": "card1_count_full",
+      "logic": "将训练集和测试集的card1合并后计算value_counts，再map回原特征",
+      "why_it_works": "计数编码反映card1的稀有度，稀有card1可能欺诈风险高",
+      "importance": "high",
+      "code_snippet": "train['card1_count_full'] = train['card1'].map(pd.concat([train['card1'], test['card1']], ignore_index=True).value_counts(dropna=False))"
+    },
+    {
+      "name": "Transaction_day_of_week, Transaction_hour",
+      "logic": "基于TransactionDT（秒）计算星期几（整除86400-1取模7）和小时（整除3600取模24）",
+      "why_it_works": "欺诈行为存在时间周期性模式",
+      "importance": "high",
+      "code_snippet": "train['Transaction_day_of_week'] = np.floor((train['TransactionDT'] / (3600 * 24) - 1) % 7)\ntrain['Transaction_hour'] = np.floor(train['TransactionDT'] / 3600) % 24"
+    },
+    {
+      "name": "特征交叉（如id_02__id_20）",
+      "logic": "选取多组特征对，用'__'拼接字符串后LabelEncoder编码（合并训练集和测试集fit）",
+      "why_it_works": "捕获特征组合的非线性信号，例如设备信息与邮箱域名的联合分布异常",
+      "importance": "high",
+      "code_snippet": "for f1, f2 in pairs:\n    train[f] = train[f1].astype(str) + '_' + train[f2].astype(str)\n    test[f] = test[f1].astype(str) + '_' + test[f2].astype(str)\n    le.fit(list(train[f]) + list(test[f]))\n    train[f] = le.transform(train[f])\n    test[f] = le.transform(test[f])"
+    },
+    {
+      "name": "id_34_count_full, id_36_count_full",
+      "logic": "对id_34和id_36合并训练测试集后计数编码",
+      "why_it_works": "与card1_count_full类似，捕捉id特征的稀有性",
+      "importance": "medium",
+      "code_snippet": "train[feature + '_count_full'] = train[feature].map(pd.concat([train[feature], test[feature]], ignore_index=True).value_counts(dropna=False))"
+    },
+    {
+      "name": "id_01_count_dist, id_31_count_dist等",
+      "logic": "对id_01等特征仅在训练集内计数编码（不泄露测试信息）",
+      "why_it_works": "单独计数可避免测试集分布污染训练特征，且反映训练集内频率",
+      "importance": "low",
+      "code_snippet": "train[feature + '_count_dist'] = train[feature].map(train[feature].value_counts(dropna=False))"
+    }
+  ],
+  "cv_strategy": {
+    "method": "TimeSeriesSplit",
+    "split_logic": "按TransactionDT升序排序后，使用sklearn的TimeSeriesSplit进行5折划分，每折训练集时间在前、验证集时间在后",
+    "leakage_prevention": "严格按时序分割，确保验证集时间不早于训练集，避免未来信息泄露",
+    "n_folds": 5
+  },
+  "lgb_params": {
+    "final_params": {
+      "num_leaves": 491,
+      "min_child_weight": 0.03454472573214212,
+      "feature_fraction": 0.3797454081646243,
+      "bagging_fraction": 0.4181193142567742,
+      "min_data_in_leaf": 106,
+      "objective": "binary",
+      "max_depth": -1,
+      "learning_rate": 0.006883242363721497,
+      "boosting_type": "gbdt",
+      "bagging_seed": 11,
+      "metric": "auc",
+      "verbosity": -1,
+      "reg_alpha": 0.3899927210061127,
+      "reg_lambda": 0.6485237330340494,
+      "random_state": 47
+    },
+    "tuning_order": [],
+    "most_sensitive_params": [
+      "num_leaves",
+      "learning_rate",
+      "feature_fraction",
+      "bagging_fraction"
+    ]
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "手动筛选有用特征",
+      "description": "通过领域知识和EDA预先定义useful_features列表，仅保留约300个特征，其余丢弃",
+      "gain": "减少噪声和过拟合，提升训练速度",
+      "essence": "基于先验知识进行特征选择"
+    },
+    {
+      "trick": "计数编码（count encoding）",
+      "description": "对card1、id_34等特征计算其在训练+测试全集中的出现频次，作为新特征",
+      "gain": "捕获类别稀有性，提升AUC约0.001-0.003",
+      "essence": "将类别特征编码为频率信息，增强泛化"
+    },
+    {
+      "trick": "特征交叉（字符串拼接再LabelEncoder）",
+      "description": "选取多组具有业务含义的特征对，拼接后编码，如id_02__id_20",
+      "gain": "引入组合非线性信号，显著提升模型性能",
+      "essence": "高阶特征交互的人工构造"
+    },
+    {
+      "trick": "TransactionDT衍生时间特征",
+      "description": "从原始秒级时间戳提取星期几和小时",
+      "gain": "捕获欺诈的时间模式，提升AUC约0.002",
+      "essence": "时间序列特征工程"
+    },
+    {
+      "trick": "交易金额小数部分特征",
+      "description": "提取金额的小数部分作为新特征",
+      "gain": "捕捉人为设置金额的异常",
+      "essence": "数值精度特征"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "直接使用默认LightGBM参数未调优",
+      "why": "数据量大且特征多，默认参数可能过拟合或欠拟合",
+      "how_to_avoid": "使用贝叶斯优化或网格搜索调参，注意num_leaves、learning_rate等"
+    },
+    {
+      "what": "未处理缺失值（NaN）",
+      "why": "很多特征存在缺失，LightGBM可以处理但可能影响特征重要性",
+      "how_to_avoid": "对缺失值进行填充或创建缺失指示特征"
+    },
+    {
+      "what": "未对测试集进行与训练集相同的特征工程（如计数编码）时需小心非泄露",
+      "why": "计数编码若仅用训练集map测试集，可能导致测试集未见类别映射失败",
+      "how_to_avoid": "合并训练和测试集后计算value_counts再map，保证一致性"
+    }
+  ],
+  "applicable_when": [
+    "时序相关的分类问题（如欺诈检测、交易预测）",
+    "数据包含多维类别特征和数值特征",
+    "具备多表关联且能通过唯一键合并"
+  ],
+  "not_applicable_when": [
+    "数据量很小（<1万）时，深度特征工程易过拟合",
+    "特征之间无业务含义可交叉时，随机交叉可能引入噪声",
+    "类别特征极多且稀疏时，计数编码可能失效"
+  ]
+}

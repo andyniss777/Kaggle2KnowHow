@@ -1,0 +1,58 @@
+# 多特征建模测试配置
+project:
+  name: many_features_test
+  output_dir: ./output
+
+data:
+  train_path: /Users/jinan/Desktop/mine/AI/risk_model_agent/reference/多个特征建模数据/merge_data_test
+  data_format: parquet
+  id_columns:
+    - phone
+    - idcard
+  feature_pattern: "R*"
+  exclude_features:
+    - len
+    - recall_date
+  label_column: label
+  segment_column: user_type
+  time_column: mon
+  tag_column: tag
+
+modeling:
+  objective: binary
+  metric: auc
+  params:
+    boosting_type: gbdt
+    num_leaves: 15
+    max_depth: 4
+    learning_rate: 0.02
+    min_data_in_leaf: 200
+    feature_fraction: 0.8
+    bagging_fraction: 0.8
+    bagging_freq: 5
+    reg_alpha: 0.5
+    reg_lambda: 3.0
+    min_gain_to_split: 0.001
+    nthread: 8
+  num_boost_round: 300
+  early_stopping_rounds: 50
+  phase1:
+    enabled: true
+    search_space:
+      num_leaves: [15, 31]
+      max_depth: [4, 5]
+      learning_rate: [0.01, 0.02]
+      min_data_in_leaf: [200, 500]
+  phase2:
+    enabled: true
+    nfold: 5
+    stratified: true
+    eval_min_samples: 2000
+
+selection:
+  min_iv: 0.02
+  max_psi: 0.1
+  min_samples: 10000
+  min_label_uniques: 2
+
+human_in_loop: true

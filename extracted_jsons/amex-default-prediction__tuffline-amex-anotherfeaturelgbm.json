@@ -1,0 +1,197 @@
+{
+  "competition": "amex-default-prediction",
+  "kernel_ref": "tuffline-amex-anotherfeaturelgbm",
+  "scenario_tag": "信用卡违约风险预测（时序数据取最后快照，二分类）",
+  "data_characteristics": {
+    "data_type": "时序（每个客户多条记录，本Notebook仅取最后一个时间点）",
+    "sample_size": "大（训练数据约数百万行，聚合后约50万客户）",
+    "imbalance_ratio": "正样本（违约）比例约20%-30%，存在一定不平衡",
+    "feature_count": "原始特征约200+，经过80%非空阈值筛选后保留约180维"
+  },
+  "feature_strategies": [
+    {
+      "name": "c_PD_239",
+      "logic": "D_39 / (P_2 * (-1) + 0.0001)",
+      "why_it_works": "构造支付行为与债务的比率，反映客户短期偿债能力",
+      "importance": "medium",
+      "code_snippet": "df_train[\"c_PD_239\"]=df_train[\"D_39\"]/(df_train[\"P_2\"]*(-1)+0.0001)"
+    },
+    {
+      "name": "c_PB_29",
+      "logic": "(P_2)*(-1) / (B_9 + 0.0001)",
+      "why_it_works": "支付与余额的比率，反映资金流动效率",
+      "importance": "medium",
+      "code_snippet": "df_train[\"c_PB_29\"]=df_train[\"P_2\"]*(-1)/(df_train[\"B_9\"]*(1)+0.0001)"
+    },
+    {
+      "name": "c_PR_21",
+      "logic": "(P_2)*(-1) / (R_1 + 0.0001)",
+      "why_it_works": "支付与风险指标的比率，捕捉高风险客户的支付行为",
+      "importance": "medium",
+      "code_snippet": "df_train[\"c_PR_21\"]=df_train[\"P_2\"]*(-1)/(df_train[\"R_1\"]+0.0001)"
+    },
+    {
+      "name": "c_BBBB",
+      "logic": "(B_9 + 0.001) / (B_23 + B_3 + 0.0001)",
+      "why_it_works": "余额类特征的组合比率，可能反映账户活跃度或债务结构",
+      "importance": "low",
+      "code_snippet": "df_train[\"c_BBBB\"]=(df_train[\"B_9\"]+0.001)/(df_train[\"B_23\"]+df_train[\"B_3\"]+0.0001)"
+    },
+    {
+      "name": "c_BBBB1",
+      "logic": "(B_33 * (-1)) + (B_18 * (-1) + S_25 * (1) + 0.0001)",
+      "why_it_works": "线性组合多个余额和支出特征，捕捉综合负担",
+      "importance": "low",
+      "code_snippet": "df_train[\"c_BBBB1\"]=(df_train[\"B_33\"]*(-1))+(df_train[\"B_18\"]*(-1)+df_train[\"S_25\"]*(1)+0.0001)"
+    },
+    {
+      "name": "c_BBBB2",
+      "logic": "B_19 + B_20 + B_4 + 0.0001",
+      "why_it_works": "余额求和，反映总支付负担",
+      "importance": "low",
+      "code_snippet": "df_train[\"c_BBBB2\"]=(df_train[\"B_19\"]+df_train[\"B_20\"]+df_train[\"B_4\"]+0.0001)"
+    },
+    {
+      "name": "c_RRR0",
+      "logic": "(R_3 + 0.001) / (R_2 + R_4 + 0.0001)",
+      "why_it_works": "风险指标的比率，可能体现风险变化趋势",
+      "importance": "medium",
+      "code_snippet": "df_train[\"c_RRR0\"]=(df_train[\"R_3\"]+0.001)/(df_train[\"R_2\"]+df_train[\"R_4\"]+0.0001)"
+    },
+    {
+      "name": "c_RRR1",
+      "logic": "(D_62 + 0.001) / (D_112 + R_27 + 0.0001)",
+      "why_it_works": "日期差与风险特征的交叉，可能反映延迟还款的严重程度",
+      "importance": "medium",
+      "code_snippet": "df_train[\"c_RRR1\"]=(df_train[\"D_62\"]+0.001)/(df_train[\"D_112\"]+df_train[\"R_27\"]+0.0001)"
+    },
+    {
+      "name": "c_PD_348",
+      "logic": "D_48 / (P_3 + 0.0001)",
+      "why_it_works": "另一组支付/债务比率，增强对第三类支付特征的刻画",
+      "importance": "medium",
+      "code_snippet": "df_train[\"c_PD_348\"]=df_train[\"D_48\"]/(df_train[\"P_3\"]+0.0001)"
+    },
+    {
+      "name": "c_PD_355",
+      "logic": "D_55 / (P_3 + 0.0001)",
+      "why_it_works": "类似上述比率，丰富特征空间",
+      "importance": "medium",
+      "code_snippet": "df_train[\"c_PD_355\"]=df_train[\"D_55\"]/(df_train[\"P_3\"]+0.0001)"
+    },
+    {
+      "name": "c_PD_439",
+      "logic": "D_39 / (P_4 + 0.0001)",
+      "why_it_works": "利用第四类支付特征构造比率",
+      "importance": "medium",
+      "code_snippet": "df_train[\"c_PD_439\"]=df_train[\"D_39\"]/(df_train[\"P_4\"]+0.0001)"
+    },
+    {
+      "name": "c_PB_49",
+      "logic": "B_9 / (P_4 + 0.0001)",
+      "why_it_works": "余额与支付比率的变体",
+      "importance": "medium",
+      "code_snippet": "df_train[\"c_PB_49\"]=df_train[\"B_9\"]/(df_train[\"P_4\"]+0.0001)"
+    },
+    {
+      "name": "c_PR_41",
+      "logic": "R_1 / (P_4 + 0.0001)",
+      "why_it_works": "风险与支付比率",
+      "importance": "medium",
+      "code_snippet": "df_train[\"c_PR_41\"]=df_train[\"R_1\"]/(df_train[\"P_4\"]+0.0001)"
+    }
+  ],
+  "cv_strategy": {
+    "method": "简单随机划分（Train/Validation）",
+    "split_logic": "训练集80%中再划分40%为验证集，余下60%为训练集（总有效训练比例48%）",
+    "leakage_prevention": "每个客户只保留最后一条记录，避免未来信息泄露",
+    "n_folds": 1
+  },
+  "lgb_params": {
+    "final_params": {
+      "boosting_type": "goss",
+      "min_depth": 25,
+      "random_state": 0,
+      "num_leaves": 1000
+    },
+    "tuning_order": [],
+    "most_sensitive_params": [
+      "num_leaves",
+      "min_depth"
+    ]
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [
+      "多个外部提交的CSV加权平均（共6个，权重分别为0.22,0.85,0.97,0.57,1.02,0.4）",
+      "排名（rankdata）加权平均（同权重）",
+      "本Notebook训练的LightGBM模型（预测概率与集成结果按0.01:0.99混合）"
+    ],
+    "method": "加权平均（概率与排名两种方式）后与主模型混合",
+    "key_insight": "对多个外部Kernel的预测进行集成，通过调节权重和排名方法优化最终得分；主模型仅贡献1%权重，说明外部集成结果远优于单独模型"
+  },
+  "key_tricks": [
+    {
+      "trick": "时序数据最后快照聚合",
+      "description": "使用 groupby('customer_ID').tail(1) 保留每个客户的最后一条记录，忽略历史序列",
+      "gain": "规避复杂时序模型，简单有效",
+      "essence": "将时序问题转化为静态分类问题"
+    },
+    {
+      "trick": "80%非空列筛选",
+      "description": "剔除缺失率超过20%的特征，减少噪声",
+      "gain": "特征约减少10-20维，轻微提升模型稳定性",
+      "essence": "缺失值处理的一种鲁棒策略"
+    },
+    {
+      "trick": "比率特征构造（分母加小常数防除零）",
+      "description": "对多个数值特征做比值，分母加0.0001或分子加0.001避免数值爆炸",
+      "gain": "带来非线性表达能力，中等提升",
+      "essence": "特征交叉的一种简化形式"
+    },
+    {
+      "trick": "GOSS采样与深树",
+      "description": "使用boosting_type='goss'（梯度单边采样）加速训练，同时设置num_leaves=1000和min_depth=25防止过拟合",
+      "gain": "在大样本上显著降低训练时间，但需注意过拟合",
+      "essence": "LightGBM高级采样策略"
+    },
+    {
+      "trick": "多模型加权集成+排名融合",
+      "description": "先对多个外部提交的预测概率 weighted average，再对排名做 weighted average，最后与自身模型按0.99:0.01混合",
+      "gain": "显著提升最终分数（因外部模型已高度优化）",
+      "essence": "模型集成与后处理优化"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "仅使用最后一个时间点，丢失时序动态信息",
+      "why": "AME数据包含多个时间步，客户行为趋势对违约预测重要",
+      "how_to_avoid": "应构建时序聚合特征（如均值、趋势、波动率等）或使用时序模型"
+    },
+    {
+      "what": "未做交叉验证，超参数未经调优",
+      "why": "简单固定参数（num_leaves=1000等）可能非最优，选模不稳定",
+      "how_to_avoid": "使用Optuna或GridSearchCV进行超参数搜索，配合K折交叉验证"
+    },
+    {
+      "what": "特征构造缺乏业务逻辑解释",
+      "why": "比率特征随机组合（如c_BBBB1线性组合）容易过拟合",
+      "how_to_avoid": "基于EDA和业务知识设计特征，确保合理性"
+    },
+    {
+      "what": "集成时对外部提交的权重手动调优，缺乏科学性",
+      "why": "权重0.22,0.85等无依据，可能过拟合LB",
+      "how_to_avoid": "使用验证集优化集成权重，或简单平均"
+    }
+  ],
+  "applicable_when": [
+    "时序数据但目标主要与最终状态相关时",
+    "有大量公开Kernel提交可供集成时",
+    "快速原型测试，不追求极致精度时"
+  ],
+  "not_applicable_when": [
+    "时序动态特征对预测至关重要时",
+    "需要良好泛化能力且无法依赖外部集成时",
+    "特征数量很少且需要谨慎设计时"
+  ]
+}

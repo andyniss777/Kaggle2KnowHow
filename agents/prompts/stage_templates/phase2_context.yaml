@@ -1,0 +1,105 @@
+task:
+  task_id: ""
+  agent_type: scenario
+  current_stage: phase2
+  stage_goal: 基于已选参数完成定版训练、OOT 评估和稳定性判断
+  success_criteria:
+    - OOT 指标达到最低验收线
+    - train-oot gap 在可接受范围
+    - 逐月稳定性无明显失稳
+  auto_yes: false
+
+data_summary:
+  rows: 0
+  feature_count: 0
+  label_col: label
+  segment_col: user_type
+  tag_col: tag
+  time_col: mon
+  train_rows: 0
+  oot_rows: 0
+  segments: []
+  missing_risk: unknown
+  leakage_risk: unknown
+  feature_summary: []
+
+scenario_routing:
+  recommended_scenario: null
+  confidence: null
+  reason: ""
+  constraints:
+    - phase2 目标是定版而不是继续盲调
+    - 必须优先检查 OOT 和逐月稳定性
+
+config_snapshot:
+  profile: default
+  params_summary:
+    selected_params: {}
+    nfold: null
+    early_stopping_rounds: null
+  guardrails:
+    gap_warn: null
+    ks_min: null
+    psi_warn: null
+    psi_block: null
+  selection_rules: {}
+  workflow_options:
+    allow_rerun: true
+    allow_edit_then_rerun: true
+
+rag_context:
+  retrieval_goal: 为 phase2 定版与稳定性判断提供 OOT、gap 和监控经验参考
+  query: ""
+  categories: [scenario]
+  top_knowledge:
+    - title: ""
+      source: ""
+      key_takeaway: ""
+      relevance_to_current_stage: 定版与稳定性判断参考
+  caveats:
+    - 仅当 OOT、gap、逐月表现可接受时才建议定版
+    - 若出现明显不稳定，应优先回退到当前阶段修复
+  ignored_conflicts: []
+
+last_step_result:
+  status: not_run
+  artifacts: []
+  metrics:
+    train_auc_by_segment: {}
+    oot_auc_by_segment: {}
+    gap_by_segment: {}
+    monthly_auc_by_segment: {}
+  key_findings: []
+  issues: []
+
+human_loop_state:
+  user_last_decision: none
+  user_feedback: ""
+  requested_changes: []
+  needs_confirmation: true
+
+conversation_summary:
+  completed_steps:
+    - phase1 参数搜索
+  confirmed_decisions: []
+  rejected_options: []
+  pending_questions:
+    - 当前结果是否足以进入报告或下一轮特征迭代
+  user_preferences_in_this_run: []
+  important_changes_since_start: []
+
+knowledge_candidate:
+  should_consider: true
+  candidate_reason: 定版阶段得到稳定参数模板、风险阈值经验或明确反模式时应考虑沉淀
+  candidate_scope: scenario
+  target_scenario_id: null
+
+execution_policy:
+  can_modify_code: false
+  can_modify_config: true
+  can_write_formal_rag: false
+  can_stage_review_queue: true
+
+instruction_for_this_turn:
+  focus: 只判断当前定版结果是否可接受、是否需要回退重跑或调整特征/参数
+  if_next_step_needed: 生成最终报告或进入下一轮迭代前必须先请求用户确认

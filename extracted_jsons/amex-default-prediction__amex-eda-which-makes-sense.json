@@ -1,0 +1,98 @@
+{
+  "competition": "amex-default-prediction",
+  "kernel_ref": "amex-eda-which-makes-sense",
+  "scenario_tag": "类别极度不平衡的时序信用风险预测，样本量大，特征含缺失值，训练与测试期经济周期不同",
+  "data_characteristics": {
+    "data_type": "时序",
+    "sample_size": "大",
+    "imbalance_ratio": "训练标签中正样本26%/负样本74%；真实正样本约2%/负样本98%",
+    "feature_count": "约200列（原始特征），多数为float16"
+  },
+  "feature_strategies": [
+    {
+      "name": "last_statement",
+      "logic": "对于每个客户，仅保留最近一张账单（最大S_2日期）的所有特征",
+      "why_it_works": "简化变长时序输入，保持特征维度一致，大部分客户有13张账单，最后一张含最新信息",
+      "importance": "medium",
+      "code_snippet": ""
+    },
+    {
+      "name": "mean_over_statements",
+      "logic": "对每个客户，计算所有账单特征的平均值（或统计量）聚合为单行",
+      "why_it_works": "消除时间序列长度不一致问题，保留全局统计特征",
+      "importance": "low",
+      "code_snippet": ""
+    }
+  ],
+  "cv_strategy": {
+    "method": "StratifiedKFold",
+    "split_logic": "按客户ID分层，保持每折正负样本比例与整体一致",
+    "leakage_prevention": "分组时确保同一客户的所有账单在同一折内，防止信息泄露",
+    "n_folds": 5
+  },
+  "lgb_params": {
+    "final_params": {},
+    "tuning_order": [],
+    "most_sensitive_params": []
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "Feather格式存储与读取",
+      "description": "将原始CSV转换为Feather二进制格式（float64降为float16），减少内存占用并加速读取",
+      "gain": "内存从几十GB降至2.2GB，读取速度显著提升",
+      "essence": "数据压缩与格式优化"
+    },
+    {
+      "trick": "分批处理测试数据",
+      "description": "训练时只加载训练数据，测试时按批次加载测试数据，避免同时持有全部数据",
+      "gain": "降低峰值内存需求，使大内存硬件要求降低",
+      "essence": "内存管理策略"
+    },
+    {
+      "trick": "分离训练与推理代码",
+      "description": "将训练笔记本和推理笔记本分开，确保两者不会同时持有训练和测试数据",
+      "gain": "避免不必要的内存占用",
+      "essence": "工程隔离"
+    },
+    {
+      "trick": "降低浮点精度",
+      "description": "原始数据为float64，转换为float16，精度损失微小（约3位小数），但对内存和速度提升明显",
+      "gain": "内存减至1/4，且计算更快",
+      "essence": "精度与性能的权衡"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "训练集与测试集的时间不重叠（训练:2017.03-2018.03，测试:2018.04-2019.10）",
+      "why": "模型无法学习经济周期变化，可能导致分布外泛化差",
+      "how_to_avoid": "尝试使用时间序列外推的验证方法，或加入宏观经济特征进行时间对齐"
+    },
+    {
+      "what": "特征大量缺失，且行与列均有缺失",
+      "why": "直接删除行或列会丢失大量信息",
+      "how_to_avoid": "优先使用能处理缺失值的树模型（LightGBM/XGBoost），若用NN则需合理插补"
+    },
+    {
+      "what": "同一客户有多条记录（变长序列）",
+      "why": "多数模型要求固定维度输入",
+      "how_to_avoid": "聚合为单行（均值/最后值）或使用序列模型（LSTM等）"
+    }
+  ],
+  "applicable_when": [
+    "样本量极大，内存受限的时序分类问题",
+    "类别极度不平衡，需要分层交叉验证",
+    "特征含大量缺失值且期望使用树模型",
+    "训练与测试时间分布不同但特征空间一致"
+  ],
+  "not_applicable_when": [
+    "特征维度极高且希望保留原始精度（float16损失不可接受）",
+    "数据规模小，优化内存策略收益不高",
+    "需要严格保持每一行独立，无需考虑客户内时序依赖"
+  ]
+}

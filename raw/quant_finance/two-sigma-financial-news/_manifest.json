@@ -1,0 +1,122 @@
+[
+  {
+    "ref": "kaimingk/lgbm-solution-w-o-lag",
+    "title": "LGBM Solution W/O Lag",
+    "votes": 37,
+    "source": "priority"
+  },
+  {
+    "ref": "sjdlloyd/it-s-fake-news-this-is-top-of-the-leaderboard",
+    "title": "It's fake news. This is top of the leaderboard",
+    "votes": 102,
+    "source": "priority"
+  },
+  {
+    "ref": "harshitsheoran/evaluation-top-of-the-lb-1-50999",
+    "title": "Evaluation -- Top of The LB -- 1.50999",
+    "votes": 24,
+    "source": "priority"
+  },
+  {
+    "ref": "dster/two-sigma-news-official-getting-started-kernel",
+    "title": "Two Sigma News Official Getting Started Kernel",
+    "votes": 3933,
+    "source": "votes"
+  },
+  {
+    "ref": "artgor/eda-feature-engineering-and-everything",
+    "title": "EDA, feature engineering and everything",
+    "votes": 2313,
+    "source": "votes"
+  },
+  {
+    "ref": "qqgeogor/eda-script-67",
+    "title": "eda script 67",
+    "votes": 1096,
+    "source": "votes"
+  },
+  {
+    "ref": "bguberfain/a-simple-model-using-the-market-and-news-data",
+    "title": "A simple model - using the market and news data",
+    "votes": 1093,
+    "source": "votes"
+  },
+  {
+    "ref": "christofhenkel/market-data-nn-baseline",
+    "title": "Market Data NN Baseline",
+    "votes": 758,
+    "source": "votes"
+  },
+  {
+    "ref": "ashishpatel26/bird-eye-view-of-two-sigma-nn-approach",
+    "title": "👨‍🔬 Bird Eye 👀 view of Two Sigma + NN Approach",
+    "votes": 545,
+    "source": "votes"
+  },
+  {
+    "ref": "jsaguiar/baseline-with-news",
+    "title": "Baseline with News",
+    "votes": 451,
+    "source": "votes"
+  },
+  {
+    "ref": "kazuokiriyama/tuning-hyper-params-in-lgbm-achieve-0-66-in-lb",
+    "title": "Tuning hyper-params in LGBM achieve >0.66 in LB",
+    "votes": 399,
+    "source": "votes"
+  },
+  {
+    "ref": "nareyko/prediction-based-on-test-data",
+    "title": "Prediction based on test data",
+    "votes": 359,
+    "source": "votes"
+  },
+  {
+    "ref": "dmdm02/complete-eda-voting-lightgbm",
+    "title": " Complete EDA + voting LightGBM",
+    "votes": 350,
+    "source": "votes"
+  },
+  {
+    "ref": "jannesklaas/lb-0-63-xgboost-baseline",
+    "title": "[lb>0.63]XGBoost Baseline",
+    "votes": 295,
+    "source": "votes"
+  },
+  {
+    "ref": "pestipeti/simple-eda-two-sigma",
+    "title": "Simple EDA - Two Sigma",
+    "votes": 285,
+    "source": "votes"
+  },
+  {
+    "ref": "dmitrypukhov/eda-and-lstm-with-generator-for-market-and-news",
+    "title": "EDA and LSTM with generator for market and news",
+    "votes": 270,
+    "source": "votes"
+  },
+  {
+    "ref": "alluxia/lb-0-6326-tuned-xgboost-baseline",
+    "title": "[LB>0.6326]Tuned XGBoost Baseline ",
+    "votes": 270,
+    "source": "votes"
+  },
+  {
+    "ref": "youhanlee/simple-quant-features-using-python",
+    "title": "Simple quant features using python",
+    "votes": 263,
+    "source": "votes"
+  },
+  {
+    "ref": "nyakamura/lb-4-modified-reciprocal-of-r",
+    "title": "LB > 4 modified (reciprocal of \"r\")",
+    "votes": 251,
+    "source": "votes"
+  },
+  {
+    "ref": "chocozzz/two-sigma-news-simple-eda-prophet-nlp",
+    "title": "Two Sigma News : Simple EDA + Prophet + NLP",
+    "votes": 248,
+    "source": "votes"
+  }
+]

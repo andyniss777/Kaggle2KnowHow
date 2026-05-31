@@ -1,0 +1,99 @@
+{
+  "competition": "new_kaggle",
+  "kernel_ref": "eda-and-lgb-cat-xgb",
+  "scenario_tag": "个人信贷违约二分类（贷款审批预测）",
+  "data_characteristics": {
+    "data_type": "单表",
+    "sample_size": "中",
+    "imbalance_ratio": "未知，但信贷场景通常存在轻度或中度不平衡",
+    "feature_count": "未知，原始特征数未给出",
+    "target_type": "分类"
+  },
+  "feature_strategies": [
+    {
+      "name": "目标编码（Target Encoding）",
+      "logic": "使用 category_encoders 的 TargetEncoder 对高基数类别特征进行编码，用目标均值替代类别",
+      "why_it_works": "能有效捕捉类别特征与目标变量的相关性，同时避免高基数导致的维度灾难",
+      "importance": "high",
+      "code_snippet": "from category_encoders import TargetEncoder; encoder = TargetEncoder()"
+    },
+    {
+      "name": "留一编码（LeaveOneOut Encoding）",
+      "logic": "使用 LeaveOneOutEncoder，对每个样本编码时排除自身，其他样本来计算目标均值",
+      "why_it_works": "减少过拟合风险，尤其在交叉验证中有较好的泛化能力",
+      "importance": "medium",
+      "code_snippet": "from category_encoders.leave_one_out import LeaveOneOutEncoder; encoder = LeaveOneOutEncoder()"
+    },
+    {
+      "name": "WOE编码（Weight of Evidence）",
+      "logic": "使用 WOEEncoder，计算每个类别的证据权重，反映该类别对目标概率的贡献",
+      "why_it_works": "常用于信贷评分卡，天然适合逻辑回归及需要线性解释的模型",
+      "importance": "medium",
+      "code_snippet": "from category_encoders import WOEEncoder; encoder = WOEEncoder()"
+    }
+  ],
+  "cv_strategy": {
+    "method": "重复分层K折交叉验证（Repeated Stratified K-Fold）",
+    "split_logic": "根据目标变量 'loan_status' 分层抽样，保持每折正负比例与整体一致；重复多次以降低随机性",
+    "leakage_prevention": "在每折训练前使用留一编码或目标编码时仅在训练集内部拟合，避免验证集信息泄露",
+    "n_folds": 5
+  },
+  "lgb_params": {
+    "final_params": {},
+    "tuning_order": [],
+    "most_sensitive_params": []
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [
+      "LightGBM",
+      "CatBoost",
+      "XGBoost"
+    ],
+    "method": "加权平均（权重通过Nelder-Mead优化最小化损失函数）",
+    "key_insight": "使用Averager类自动学习各模型在不同折上的最优权重，可动态调整模型贡献，提升集成鲁棒性"
+  },
+  "key_tricks": [
+    {
+      "trick": "Averager类与权重优化",
+      "description": "定义Averager类，在训练完成后用优化算法（如Nelder-Mead）寻找各模型预测值的最优加权系数，使得验证集损失最小化",
+      "gain": "通常可带来0.5%~2%的AUC提升，尤其在模型间存在互补性时效果显著",
+      "essence": "通过自动学习权重，弥补单一模型偏差，实现自适应集成"
+    },
+    {
+      "trick": "多编码器组合",
+      "description": "同时尝试Target Encoding、LeaveOneOut、WOE等编码器，可能通过交叉验证选择最佳编码方式或直接使用多个编码版本作为特征",
+      "gain": "增强模型对类别特征的表达，避免单一编码的偏差",
+      "essence": "特征工程中的多样性策略，提升模型泛化边界"
+    },
+    {
+      "trick": "EDA与可视化驱动特征选择",
+      "description": "使用自定义颜色调色板、密度图、箱线图等进行探索性分析，识别异常值和分布规律，指导后续特征处理和建模",
+      "gain": "减少盲目特征工程，聚焦于关键特征",
+      "essence": "数据先验驱动建模流程"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "过度依赖优化权重导致过拟合",
+      "why": "优化器可能在验证集上找到局部最优权重，但该权重对测试集可能不是最优，尤其当模型间相关性较高时",
+      "how_to_avoid": "使用更多折的交叉验证，或对不同拆分独立优化并取平均权重；仅在验证集上优化一次，避免重复调参"
+    },
+    {
+      "what": "编码器使用不当引起数据泄露",
+      "why": "若目标编码/留一编码在交叉验证外整体拟合，会导致训练集中含有验证集的目标信息",
+      "how_to_avoid": "确保在CV循环内对每折的训练集单独拟合编码器，然后转换验证集和测试集"
+    }
+  ],
+  "applicable_when": [
+    "信贷审批、违约预测等二分类问题",
+    "数据包含高基数类别特征且需编码处理",
+    "需要多模型集成且希望自动寻找最优权重",
+    "样本量中等，交叉验证可行"
+  ],
+  "not_applicable_when": [
+    "严格实时推理场景（权重优化需额外计算时间）",
+    "特征数量极少且模型间无差异时（集成增益有限）",
+    "目标变量极度不平衡且缺乏重采样策略时"
+  ]
+}

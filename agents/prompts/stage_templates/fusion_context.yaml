@@ -1,0 +1,53 @@
+task:
+  task_id: ""
+  agent_type: hybrid
+  current_stage: fusion
+  stage_goal: 基于差异分析与风险检查输出可验证的融合建议
+  success_criteria:
+    - 已给出明确的融合特征或参数建议
+    - 已说明为何融合优于单边方案
+    - 已列出待人工确认点和待验证点
+  auto_yes: false
+
+scenario_routing:
+  constraints:
+    - 不得默认融合一定优于单边方案
+    - 融合建议必须附带验证条件
+
+config_snapshot:
+  profile: hybrid
+  workflow_options:
+    allow_rerun: true
+    allow_edit_then_rerun: true
+
+rag_context:
+  retrieval_goal: 为融合建议提供模型融合、特征融合和稳定性取舍参考
+  categories: [scenario, kaggle]
+  top_knowledge:
+    - title: ""
+      source: ""
+      key_takeaway: ""
+      relevance_to_current_stage: 融合建议参考
+  caveats:
+    - 融合必须显式说明风险、收益和适用边界
+    - 未经过验证的收益只能写为预期而不是事实
+  ignored_conflicts: []
+
+last_step_result:
+  metrics:
+    risk_count: 0
+    attribution_items: 0
+  key_findings: []
+
+conversation_summary:
+  pending_questions:
+    - 哪些建议应该进入验证，哪些应该直接放弃
+
+knowledge_candidate:
+  should_consider: true
+  candidate_reason: 融合策略、融合边界和不宜融合场景具备复用价值时应考虑沉淀
+  candidate_scope: hybrid
+
+instruction_for_this_turn:
+  focus: 只输出可验证的融合建议，不预判未验证的最终收益
+  if_next_step_needed: 进入融合验证前必须先请求用户确认

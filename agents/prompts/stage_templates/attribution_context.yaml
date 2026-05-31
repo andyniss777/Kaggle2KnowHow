@@ -1,0 +1,54 @@
+task:
+  task_id: ""
+  agent_type: hybrid
+  current_stage: attribution
+  stage_goal: 解释 scenario 与 kaggle 结果差异的原因
+  success_criteria:
+    - 已对关键差异给出可解释归因
+    - 已区分合理差异与高风险差异
+    - 已形成后续融合或拒绝的依据
+  auto_yes: false
+
+scenario_routing:
+  constraints:
+    - 归因必须基于证据，不得编造原因
+    - 不能只基于单一指标给出结论
+
+config_snapshot:
+  profile: hybrid
+  workflow_options:
+    allow_rerun: true
+    allow_edit_then_rerun: true
+
+rag_context:
+  retrieval_goal: 为差异归因提供 scenario 与 kaggle 双侧经验、反模式和风险案例参考
+  categories: [scenario, kaggle]
+  top_knowledge:
+    - title: ""
+      source: ""
+      key_takeaway: ""
+      relevance_to_current_stage: 差异归因参考
+  caveats:
+    - 归因必须与当前 diff_result 对齐
+    - 若证据不足，应标记待验证而非强下结论
+  ignored_conflicts: []
+
+last_step_result:
+  metrics:
+    scenario_overall_auc: null
+    kaggle_overall_auc: null
+    per_segment: {}
+  key_findings: []
+
+conversation_summary:
+  pending_questions:
+    - 当前差异分别由特征、参数还是目标函数差异主导
+
+knowledge_candidate:
+  should_consider: true
+  candidate_reason: 归因逻辑、已验证反模式和场景与竞赛差异经验可复用时应考虑沉淀
+  candidate_scope: hybrid
+
+instruction_for_this_turn:
+  focus: 只处理差异归因，不直接输出最终融合定案
+  if_next_step_needed: 进入融合建议前必须先请求用户确认

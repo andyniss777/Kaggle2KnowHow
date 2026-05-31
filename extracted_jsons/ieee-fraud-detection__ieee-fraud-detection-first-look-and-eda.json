@@ -1,0 +1,71 @@
+{
+  "competition": "ieee-fraud-detection",
+  "kernel_ref": "ieee-fraud-detection-first-look-and-eda",
+  "scenario_tag": "在线交易欺诈检测，数据含交易表和身份表，训练与测试按时间分割",
+  "data_characteristics": {
+    "data_type": "多表（交易表+身份表），时间序列（TransactionDT为时间增量）",
+    "sample_size": "大（训练交易590540条，身份表144233条）",
+    "imbalance_ratio": "严重不平衡（欺诈比例约3.5%）",
+    "feature_count": "交易表含V*等匿名特征，身份表含设备类型等，原始特征数量较多"
+  },
+  "feature_strategies": [],
+  "cv_strategy": {
+    "method": "时间序列交叉验证（建议，未实现）",
+    "split_logic": "训练集为早期时段，测试集为后期时段，按TransactionDT顺序切分",
+    "leakage_prevention": "避免随机分割，防止未来信息泄露到训练集",
+    "n_folds": 5
+  },
+  "lgb_params": {
+    "final_params": {},
+    "tuning_order": [],
+    "most_sensitive_params": []
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "时间分布可视化",
+      "description": "绘制训练/测试的TransactionDT直方图和散点图，发现训练和测试为连续时间序列，中间有微小间隔",
+      "gain": "指导正确的交叉验证策略",
+      "essence": "确认数据时间依赖性，避免随机分割导致的数据泄漏"
+    },
+    {
+      "trick": "Log变换改善分布展示",
+      "description": "对TransactionAmt取自然对数后绘图，使长尾分布更清晰",
+      "gain": "便于观察交易金额分布及欺诈与非欺诈的差异",
+      "essence": "对偏态分布进行尺度变换以增强可视化区分度"
+    },
+    {
+      "trick": "分组统计欺诈率",
+      "description": "按ProductCD分组统计交易数量和欺诈率，发现C类产品欺诈率最高（>11%）",
+      "gain": "快速识别高风险的类别特征",
+      "essence": "通过单变量分析发现特征与目标的关联"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "忽视训练/测试的时间分割属性，使用随机K折交叉验证",
+      "why": "交易数据存在时序依赖，随机分割会导致未来数据出现在训练集中，高估模型性能",
+      "how_to_avoid": "使用TimeSeriesSplit或按TransactionDT排序后做前向验证"
+    },
+    {
+      "what": "忽略身份表缺失信息",
+      "why": "仅有约24%的交易有对应的身份记录，直接合并可能导致特征稀疏",
+      "how_to_avoid": "在特征工程中明确处理缺失值（如添加缺失指示符），或仅对匹配部分建模"
+    }
+  ],
+  "applicable_when": [
+    "数据具有时间顺序且训练/测试按时间分割的场景",
+    "正样本极少的二分类问题（如欺诈检测）",
+    "包含多表异构数据的融合场景"
+  ],
+  "not_applicable_when": [
+    "数据独立同分布（IID）且无时序依赖",
+    "正负样本均衡且不需要特殊处理极值或长尾分布",
+    "无需多表Join的单表简单分类任务"
+  ]
+}

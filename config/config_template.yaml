@@ -1,0 +1,86 @@
+# ============================================================
+# Credit Risk Modeling Agent — 配置模板
+# 同时适用于 EDA Agent 和 Modeling Agent
+# ============================================================
+project:
+  name: my_model_project          # 项目名称，用于输出目录命名
+  output_dir: ./output            # 输出根目录
+
+data:
+  # ---- 数据源 ----
+  train_path: ./data/sample.parquet
+  data_format: parquet            # parquet 或 csv
+
+  # ---- 标识列 ----
+  id_columns:                     # ID 列（不参与建模）
+    - idcard
+    - phone
+  label_column: label             # 标签列
+  tag_column: tag                 # 数据集划分列（train/test/oot）
+  segment_column: user_type       # 分客群列
+  time_column: mon                # 时间列（用于时间窗口隔离检查）
+
+  # ---- 特征列定义（三选一） ----
+  # 方式1: 显式指定特征列（推荐）
+  feature_columns:
+    - index_h8
+    - index_l5
+    - index_l6
+    - len
+
+  # 方式2: 通配符自动匹配（如 "index_*" 匹配 index_h8, index_l5 等）
+  # feature_pattern: "index_*"
+
+  # 方式3: 不指定则自动识别所有数值列（排除 id/tag 等）
+  # feature_pattern: 不填
+
+  exclude_features: []            # 强制排除的列
+
+  # ---- EDA 联动 ----
+  # Modeling Agent 可读取 EDA Agent 产出的推荐特征列表
+  # 配置此路径后会自动覆盖 feature_columns
+  # eda_feature_path: ./output/my_model_project/<run_id>/recommended_features.csv
+
+modeling:
+  objective: binary
+  metric: auc
+
+  # ---- 环节一：逐客群参数搜索 ----
+  # 为每个 user_type 遍历参数组合，选择 OOT AUC 高 + train-oot gap 小的最优参数
+  # 建议: 核心树参数 3-4 个，每参 2-4 值，全量组合 ~81 种可控
+  phase1:
+    enabled: true
+    gap_weight: 0.5                # train-oot gap 惩罚权重 (0=只看 OOT AUC, 1=同等权重)
+    max_combinations: 81           # 全量网格覆盖（组合数 > 此值时随机采样）
+    search_space:
+      num_leaves: [5, 7, 15]       # 树复杂度
+      max_depth: [3, 4, 5]         # 树深度
+      learning_rate: [0.01, 0.02, 0.05]  # 学习率
+      min_data_in_leaf: [50, 100, 500]   # 叶子最小样本
+
+  # ---- 环节二：定版模型（lgb.cv）----
+  # 使用环节一的最优参数，对每个客群做 nfold CV 训练最终模型
+  phase2:
+    enabled: true
+    nfold: 5
+    stratified: true
+    eval_min_samples: 2000         # 逐月评估的最低样本量
+
+  # ---- 基础参数（不参与搜索，所有客群共享）----
+  params:
+    boosting_type: gbdt
+    objective: binary
+    metric: auc
+    nthread: 8
+
+  num_boost_round: 300
+  early_stopping_rounds: 50
+
+selection:
+  min_iv: 0.005                    # IV 筛选阈值
+  max_psi: 0.1                     # PSI 稳定性阈值
+  min_ks: 0.1                      # 模型最低 KS 要求
+  min_samples: 2000                # 客群最小样本量
+  min_label_uniques: 2             # 标签最少类别数
+
+human_in_loop: true                # 是否启用人工确认

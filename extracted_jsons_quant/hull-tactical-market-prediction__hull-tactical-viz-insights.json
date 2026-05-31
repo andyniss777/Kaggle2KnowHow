@@ -1,0 +1,100 @@
+{
+  "competition": "hull-tactical-market-prediction",
+  "kernel_ref": "hull-tactical-viz-insights",
+  "task_type": "allocation",
+  "market_scope": "cross_section",
+  "data_characteristics": {
+    "frequency": "minute",
+    "data_type": "order_book",
+    "online_constraint": "time_series_api",
+    "sample_weight_used": true
+  },
+  "feature_strategies": [
+    {
+      "name": "lag",
+      "logic": "Notebook 中明确出现 lag 相关特征或处理逻辑。",
+      "why_it_works": "该类特征直接对应量化交易中的时序、截面或微观结构信号。",
+      "scope": "time_series",
+      "code_snippet": "lags = 50\nacf_values = [returns.autocorr(lag=i) for i in range(1, lags+1)]\naxes[0].bar(range(1, lags+1), acf_values, color=['red' if x < 0 else 'green' for x in acf_values])\naxes[0].axhline(y=1.96/np.sqrt(len(returns)), color='blue', linestyle='--', alpha=0.5)\naxes[0].axhline(y=-1.96/np.sqrt(len(returns)), color='blue', linestyle='--', alpha=0.5)\naxes[0].set_title('Autocorrelation Function (ACF)')"
+    },
+    {
+      "name": "rolling",
+      "logic": "Notebook 中明确出现 rolling 相关特征或处理逻辑。",
+      "why_it_works": "该类特征直接对应量化交易中的时序、截面或微观结构信号。",
+      "scope": "time_series",
+      "code_snippet": "rolling_vol = returns.rolling(30).std()\n# Create a DataFrame to keep indices aligned\nvol_df = pd.DataFrame({'returns': returns, 'vol': rolling_vol})\nvol_df = vol_df.dropna()\nvol_df['vol_quantiles'] = pd.qcut(vol_df['vol'], q=4, labels=['Low Vol', 'Med-Low Vol', 'Med-High Vol', 'High Vol'])\n"
+    },
+    {
+      "name": "volatility",
+      "logic": "Notebook 中明确出现 volatility 相关特征或处理逻辑。",
+      "why_it_works": "该类特征直接对应量化交易中的时序、截面或微观结构信号。",
+      "scope": "time_series",
+      "code_snippet": "    strategy_volatility = float(strategy_std * np.sqrt(trading_days_per_yr) * 100)\n    \n    market_excess_returns = solution['forward_returns'] - solution['risk_free_rate']\n    market_excess_cumulative = (1 + market_excess_returns).prod()\n    market_mean_excess_return = (market_excess_cumulative) ** (1 / len(solution)) - 1\n    market_std = solution['forward_returns'].std()"
+    },
+    {
+      "name": "rank",
+      "logic": "Notebook 中明确出现 rank 相关特征或处理逻辑。",
+      "why_it_works": "该类特征直接对应量化交易中的时序、截面或微观结构信号。",
+      "scope": "cross_section",
+      "code_snippet": "from scipy.stats import rankdata\nu = rankdata(last_180_returns) / (len(last_180_returns) + 1)\nv = rankdata(opt_positions) / (len(opt_positions) + 1)\nax35.scatter(u, v, alpha=0.5, s=20, c=opt_positions, cmap='plasma')\nax35.set_xlabel('Return Rank (Uniform)')\nax35.set_ylabel('Position Rank (Uniform)')"
+    },
+    {
+      "name": "feature",
+      "logic": "Notebook 中明确出现 feature 相关特征或处理逻辑。",
+      "why_it_works": "该类特征直接对应量化交易中的时序、截面或微观结构信号。",
+      "scope": "cross_section",
+      "code_snippet": "# SECTION 5: FEATURE ANALYSIS (15 plots)\n# ============================================================\n\nprint(\"\\n\" + \"=\"*80)\nprint(\"SECTION 5: FEATURE ANALYSIS\")\nprint(\"=\"*80)"
+    }
+  ],
+  "validation_strategy": {
+    "method": "time_series_split",
+    "split_logic": "从 notebook 文本中检测到时序/折数关键词，推断为时间序列或分折验证。",
+    "leakage_prevention": "优先保留 purged/embargo/time split 等做法；未检测到时标记为需人工复核。",
+    "metric_alignment": "依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。"
+  },
+  "modeling": {
+    "models": [
+      "LightGBM"
+    ],
+    "objective": "基于 allocation 任务的 notebook 启发式推断目标。",
+    "sample_weight_handling": "检测到 weight 相关字段",
+    "post_processing": [
+      "rank normalization",
+      "thresholding",
+      "clipping"
+    ]
+  },
+  "ensemble": {
+    "method": "single_model",
+    "why": "未检测到明显集成线索。",
+    "execution_layer": "single model inference"
+  },
+  "execution_constraints": [
+    "notebook_runtime_limit",
+    "competition_runtime_limit"
+  ],
+  "key_tricks": [
+    {
+      "trick": "heuristic_keyword_summary",
+      "description": "从 notebook 文本中提取高频建模关键词并转成结构化摘要。",
+      "gain": "在无 API key 环境下仍可继续构建基础知识库。",
+      "essence": "先保留可验证的显式信息，再由后续汇总阶段做共性抽象。"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "当前结果来自本地启发式抽取而非 LLM 深度理解。",
+      "why": "环境中缺少 API 认证，无法调用远端模型做语义提炼。",
+      "how_to_avoid": "补齐 API key 后重跑 analyze_quant.py 获得更高质量抽取。"
+    }
+  ],
+  "applicable_when": [
+    "需要离线先构建基础结构化知识库",
+    "需要快速统计 notebook 中显式出现的模型/验证/特征关键词"
+  ],
+  "not_applicable_when": [
+    "需要精细归纳复杂代码隐含逻辑",
+    "需要高质量自然语言提炼和方法抽象"
+  ],
+  "extraction_mode": "heuristic"
+}

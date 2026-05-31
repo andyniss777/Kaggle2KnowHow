@@ -1,0 +1,122 @@
+[
+  {
+    "ref": "xuanleekaggle/jane-street-tmp-solution",
+    "title": "Jane Street | tmp solution",
+    "votes": 181,
+    "source": "priority"
+  },
+  {
+    "ref": "ititsam/jane-street-tmp-solution",
+    "title": "Jane Street | tmp solution",
+    "votes": 69,
+    "source": "priority"
+  },
+  {
+    "ref": "sunkaiqing/stop-wasting-your-submission-times",
+    "title": "Stop wasting your submission times",
+    "votes": 37,
+    "source": "priority"
+  },
+  {
+    "ref": "william178/jane-street-financial-market-responders-upvote",
+    "title": "Jane Street {financial market responders } Upvote",
+    "votes": 95,
+    "source": "priority"
+  },
+  {
+    "ref": "yongsukprasertsuk/0-008-js-rmf-ensemble-xgb-nn-tabm-ridge",
+    "title": "[0.008] JS-RMF: Ensemble (XGB+NN+TabM+Ridge)",
+    "votes": 1080,
+    "source": "priority"
+  },
+  {
+    "ref": "allegich/jane-street-time-series-analysis-eda-ensemble",
+    "title": "Jane Street: Time series analysis + EDA + Ensemble",
+    "votes": 894,
+    "source": "priority"
+  },
+  {
+    "ref": "hoon0303/jane-street-rmf-ensemble",
+    "title": "Jane Street RMF: Ensemble",
+    "votes": 362,
+    "source": "priority"
+  },
+  {
+    "ref": "shanchanglin/0-008-js-rmf-ensemble-xgb-nn-tabm-ridge",
+    "title": "[0.008] JS-RMF: Ensemble(XGB+NN+TabM+Ridge)",
+    "votes": 191,
+    "source": "priority"
+  },
+  {
+    "ref": "margaritelli/js-weighted-ensemble-inferencev2",
+    "title": "JS-Weighted-Ensemble-InferenceV2",
+    "votes": 98,
+    "source": "priority"
+  },
+  {
+    "ref": "mostafa3apre7em/jane-street-time-series-analysis-eda-ensemble",
+    "title": "Jane Street: Time series analysis + EDA + Ensemble",
+    "votes": 82,
+    "source": "priority"
+  },
+  {
+    "ref": "alkidiarete/regressor-ensemble-jane-street",
+    "title": "Regressor Ensemble| Jane Street",
+    "votes": 75,
+    "source": "priority"
+  },
+  {
+    "ref": "timothyborrell/ensemble-lgbm-xgboost-online-lag-data",
+    "title": "Ensemble - LGBM/XGBoost - online - Lag-Data",
+    "votes": 54,
+    "source": "priority"
+  },
+  {
+    "ref": "abdullah0a/jane-street-ensemble-models",
+    "title": "Jane street | ensemble models",
+    "votes": 34,
+    "source": "priority"
+  },
+  {
+    "ref": "kumarandatascientist/jsr-ensemble-nn-with-descriptive-coding-v1",
+    "title": "JSR Ensemble NN with Descriptive Coding v1 ",
+    "votes": 33,
+    "source": "priority"
+  },
+  {
+    "ref": "ryanholbrook/jane-street-rmf-demo-submission",
+    "title": "Jane Street RMF Demo Submission",
+    "votes": 3260,
+    "source": "votes"
+  },
+  {
+    "ref": "yuanzhezhou/jane-street-baseline-lgb-xgb-and-catboost",
+    "title": "🥇🥇Jane Street Baseline lgb, xgb and catboost🥇🥇",
+    "votes": 1630,
+    "source": "votes"
+  },
+  {
+    "ref": "voix97/jane-street-rmf-inference-nn-xgb",
+    "title": "Jane Street RMF: Inference NN + XGB",
+    "votes": 1223,
+    "source": "votes"
+  },
+  {
+    "ref": "motono0223/js24-preprocessing-create-lags",
+    "title": "JS24: Preprocessing (Create Lags)",
+    "votes": 693,
+    "source": "votes"
+  },
+  {
+    "ref": "yunsuxiaozi/js2024-starter",
+    "title": "JS2024 Starter",
+    "votes": 692,
+    "source": "votes"
+  },
+  {
+    "ref": "hideyukizushi/js-nn-xgb-ridge-pub-mytrain-weightblend-lb-0-0079",
+    "title": "JS|NN+XGB+Ridge(Pub+MyTrain)|WeightBlend|LB.0.0079",
+    "votes": 575,
+    "source": "votes"
+  }
+]

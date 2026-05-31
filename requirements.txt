@@ -1,0 +1,18 @@
+# Core
+pyyaml>=6.0
+pandas>=1.5
+numpy>=1.24
+
+# Modeling
+lightgbm>=4.0
+scikit-learn>=1.2
+
+# Feature selection & EDA
+scorecardpy>=0.1.9
+toad>=0.1.0
+
+# Optional: hyper-parameter tuning
+optuna>=3.0
+
+# Optional: for reading Excel reports
+openpyxl>=3.1

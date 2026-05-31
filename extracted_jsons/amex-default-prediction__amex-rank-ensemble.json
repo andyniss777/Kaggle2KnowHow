@@ -1,0 +1,66 @@
+{
+  "competition": "amex-default-prediction",
+  "kernel_ref": "amex-rank-ensemble",
+  "scenario_tag": "多模型预测结果的加权集成与排名集成，用于信贷违约预测的最终提交",
+  "data_characteristics": {
+    "data_type": "单表（预测结果表）",
+    "sample_size": "中（约数百万客户）",
+    "imbalance_ratio": "未知（原始比赛正样本约10%）",
+    "feature_count": "原始特征数百，但本Notebook仅使用预测列"
+  },
+  "feature_strategies": [],
+  "cv_strategy": {
+    "method": "无（本Notebook仅后处理集成）",
+    "split_logic": "无",
+    "leakage_prevention": "无",
+    "n_folds": 0
+  },
+  "lgb_params": {
+    "final_params": {},
+    "tuning_order": [],
+    "most_sensitive_params": []
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [
+      "多个未知模型（从不同CSV文件读取，文件路径通过glob获取）"
+    ],
+    "method": "加权平均和排名平均（rank-based ensemble）",
+    "key_insight": "对预测值先进行rank转换再加权平均，可消除不同模型输出尺度的差异，提升集成稳定性；加权平均时权重基于模型预估重要性（权重向量[0.5,0.9,0.9,0.5,1,0.8]）"
+  },
+  "key_tricks": [
+    {
+      "trick": "预测值裁剪",
+      "description": "对每个模型的预测值使用np.clip限制在[0,1]区间，避免异常值",
+      "gain": "轻量防御极端预测",
+      "essence": "鲁棒性处理"
+    },
+    {
+      "trick": "排名集成（rank ensemble）",
+      "description": "使用scipy.stats.rankdata将预测值转换为排名，再除以样本数归一化，最后加权平均",
+      "gain": "对模型尺度不敏感，有效融合不同分布的预测分数",
+      "essence": "非参数融合，消除量纲影响"
+    },
+    {
+      "trick": "加权平均与归一化",
+      "description": "先对每个模型预测乘以权重求和，再除以权重总和（加权平均）；排名版本则除以4（固定除数）",
+      "gain": "可以突显表现更好的模型",
+      "essence": "权重分配反映对模型信任度"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "未在Notebook中展示模型训练、验证和特征选择过程",
+      "why": "本Notebook仅作为集成后处理提交使用，不包含建模核心逻辑",
+      "how_to_avoid": "应结合完整建模笔记本参考"
+    }
+  ],
+  "applicable_when": [
+    "已有多个不同模型产生的预测分数（如LightGBM、XGBoost、NN等）",
+    "希望融合不同尺度的预测值，且不知道最优权重"
+  ],
+  "not_applicable_when": [
+    "缺少多个独立模型预测结果",
+    "需要从头开始构建模型或特征工程"
+  ]
+}

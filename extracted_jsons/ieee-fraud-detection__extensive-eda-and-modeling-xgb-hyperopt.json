@@ -1,0 +1,61 @@
+{
+  "competition": "ieee-fraud-detection",
+  "kernel_ref": "extensive-eda-and-modeling-xgb-hyperopt",
+  "scenario_tag": "信用卡交易欺诈检测，二分类问题，类别严重不平衡",
+  "data_characteristics": {
+    "data_type": "多表（交易表+身份表，通过TransactionID连接）",
+    "sample_size": "大（训练集约59万条交易，部分有身份信息）",
+    "imbalance_ratio": "正样本（欺诈）约3.5%，负样本约96.5%",
+    "feature_count": "数百个（交易表约394列，身份表约41列）"
+  },
+  "feature_strategies": [],
+  "cv_strategy": {
+    "method": "StratifiedKFold",
+    "split_logic": "分层抽样保持类别比例",
+    "leakage_prevention": "基于TransactionID的时序数据未明确处理，但TrainDT为时间增量，需注意时穿越",
+    "n_folds": 5
+  },
+  "lgb_params": {},
+  "xgb_params": {
+    "final_params": null,
+    "tuning_order": null,
+    "most_sensitive_params": null
+  },
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "内存优化",
+      "description": "使用reduce_mem_usage函数根据数值范围将int/float类型转换为更小的子类型（如int8、float16）",
+      "gain": "显著减少内存占用（具体百分比在函数中输出）",
+      "essence": "类型压缩，利用数据分布降低精度"
+    },
+    {
+      "trick": "EDA可视化辅助理解特征分布",
+      "description": "使用countplot、barplot等绘制目标分布、交易金额分布，以及后续核密度图等",
+      "gain": "快速发现类别不平衡、异常值、特征模式",
+      "essence": "数据探索驱动建模决策"
+    },
+    {
+      "trick": "异常值检测",
+      "description": "基于均值±3倍标准差定义上下界并统计异常点数量",
+      "gain": "识别极端值，为后续截尾或处理提供参考",
+      "essence": "统计规则异常检测"
+    }
+  ],
+  "pitfalls": [],
+  "applicable_when": [
+    "表格数据二分类任务",
+    "类别不平衡问题",
+    "大规模数据需要内存优化",
+    "具有分类特征和数值特征的混合数据"
+  ],
+  "not_applicable_when": [
+    "时序依赖极强的场景（未明确处理时间泄露）",
+    "需要深度学习或非表格数据建模",
+    "特征间存在强关联且未做降维时"
+  ]
+}

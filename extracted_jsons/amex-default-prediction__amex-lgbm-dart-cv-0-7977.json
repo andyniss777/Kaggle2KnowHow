@@ -1,0 +1,115 @@
+{
+  "competition": "amex-default-prediction",
+  "kernel_ref": "amex-lgbm-dart-cv-0-7977",
+  "scenario_tag": "时序客户贷后违约预测（信用卡还款行为序列）",
+  "data_characteristics": {
+    "data_type": "时序（每个客户多条记录）",
+    "sample_size": "大（训练集约550万条记录）",
+    "imbalance_ratio": "正样本约7%，负样本约93%（严重不平衡）",
+    "feature_count": "原始特征约188个（数值+类别），最终特征1368个"
+  },
+  "feature_strategies": [
+    {
+      "name": "数值特征时序聚合",
+      "logic": "对每个客户的所有数值特征按时间序列聚合：均值、标准差、最小值、最大值、最后一个值",
+      "why_it_works": "捕捉客户长期行为统计规律和最新状态，均值反映平均水平，标准差反映波动，last反映当前状态",
+      "importance": "high",
+      "code_snippet": "train_num_agg = train.groupby('customer_ID')[num_features].agg(['mean','std','min','max','last'])\ntrain_num_agg.columns = ['_'.join(x) for x in train_num_agg.columns]"
+    },
+    {
+      "name": "类别特征时序聚合",
+      "logic": "对每个客户的类别特征按时间序列聚合：计数、最后一个值、唯一值个数",
+      "why_it_works": "计数反映行为频次，last反映最新类别，nunique反映多样性",
+      "importance": "high",
+      "code_snippet": "train_cat_agg = train.groupby('customer_ID')[cat_features].agg(['count','last','nunique'])\ntrain_cat_agg.columns = ['_'.join(x) for x in train_cat_agg.columns]"
+    },
+    {
+      "name": "一阶差分（最后值-前一个值）",
+      "logic": "对每个客户，计算每个数值特征相邻时间点的差值，取最后一个差值作为特征",
+      "why_it_works": "捕捉近期变化趋势，反应客户行为突变",
+      "importance": "high",
+      "code_snippet": "diff_df1 = df[num_features].diff(1).iloc[[-1]].values.astype(np.float32)\ndf1 = pd.DataFrame(df1, columns=[col+'_diff1' for col in df[num_features].columns])"
+    },
+    {
+      "name": "最后值与均值的差",
+      "logic": "在文本中提及但代码中未直接展示（实际是通过已有的last和mean特征间接可得，或单独构造）",
+      "why_it_works": "衡量当前偏离历史平均水平程度，异常行为信号",
+      "importance": "high",
+      "code_snippet": "（隐含在已有特征中，需额外构造：data['last_minus_mean'] = data['last'] - data['mean']）"
+    }
+  ],
+  "cv_strategy": {
+    "method": "StratifiedKFold（分层K折交叉验证）",
+    "split_logic": "按目标变量分层，保证每折正负样本比例与整体一致",
+    "leakage_prevention": "基于客户ID聚合的时间序列特征，每个客户只保留一条记录，无时间穿越；差分使用过去信息，无未来数据泄露",
+    "n_folds": 5
+  },
+  "lgb_params": {
+    "final_params": {
+      "boosting_type": "dart",
+      "metric": "binary_logloss",
+      "random_state": 42
+    },
+    "tuning_order": [],
+    "most_sensitive_params": [
+      "num_leaves",
+      "learning_rate",
+      "max_depth",
+      "min_child_samples"
+    ]
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [
+      "LGBM_DART (seed=42)",
+      "LGBM_DART (seed=52)",
+      "LGBM_DART (seed=62)"
+    ],
+    "method": "简单平均（soft voting）",
+    "key_insight": "不同种子引入随机性，模型多样性提升泛化，特别在公共榜上有明显提升"
+  },
+  "key_tricks": [
+    {
+      "trick": "种子融合（Seed Blend）",
+      "description": "使用三个不同随机种子（42,52,62）训练三个相同的LGBM DART模型，对预测概率取平均",
+      "gain": "LB提升约0.002-0.003（从0.799到0.802）",
+      "essence": "通过随机性增加模型多样性，减少单模型方差"
+    },
+    {
+      "trick": "滞后差分特征（last - lag1）",
+      "description": "对每个数值特征计算时序差分（当前行减上一行），取每个客户最后一个差分值作为特征",
+      "gain": "CV提升约0.001-0.002",
+      "essence": "捕捉近期变化趋势，补充静态聚合缺失的动态信息"
+    },
+    {
+      "trick": "最后值与均值的差特征",
+      "description": "计算每个客户数值特征最后值与其历史均值的差值",
+      "gain": "CV有明显提升（原作者注明 gives a nice boost）",
+      "essence": "衡量当前值偏离历史模式的程度，异常检测信号"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "特征过多可能引入噪音",
+      "why": "1368个特征中包含大量冗余（同一特征的多种聚合），通过排列重要性测试发现缩减至1000个特征时CV几乎不变",
+      "how_to_avoid": "使用特征重要性筛选或排列重要性，保留top K特征；可尝试更多特征选择技术（如Boruta、递归消除）"
+    },
+    {
+      "what": "DART boosting可能过拟合",
+      "why": "DART（Dropout加树）虽然对过拟合有缓解，但在特征多且数据量大的情况下仍需注意",
+      "how_to_avoid": "严格使用交叉验证监控CV-LB差距；适当降低学习率、增加早停轮数；使用验证集控制树数量"
+    }
+  ],
+  "applicable_when": [
+    "客户级时序行为数据（如交易、还款序列）",
+    "需要从长时间序列中提取统计特征和趋势特征",
+    "正负样本不平衡且使用树模型时",
+    "希望使用集成种子平均提升稳定性"
+  ],
+  "not_applicable_when": [
+    "数据非时序或每个客户仅一条记录",
+    "特征数量极少且缺失时序信息",
+    "对模型可解释性要求极高（大量聚合特征解释困难）",
+    "计算资源有限（DART训练慢，种子融合更耗时）"
+  ]
+}

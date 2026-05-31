@@ -1,0 +1,122 @@
+[
+  {
+    "ref": "neodory/jane-street-1st-place-solution-crypto-pytorch",
+    "title": "Jane Street 1st place solution -> Crypto PyTorch",
+    "votes": 61,
+    "source": "priority"
+  },
+  {
+    "ref": "sugghi/training-3rd-place-solution",
+    "title": "[training] 3rd place solution",
+    "votes": 464,
+    "source": "priority"
+  },
+  {
+    "ref": "sugghi/inference-3rd-place-solution",
+    "title": "[inference] 3rd place solution",
+    "votes": 167,
+    "source": "priority"
+  },
+  {
+    "ref": "tomforbes/13th-place-final-sub",
+    "title": "13th Place Final Sub",
+    "votes": 197,
+    "source": "priority"
+  },
+  {
+    "ref": "lucasmorin/ensemble-submission-with-on-line-fe",
+    "title": "Ensemble submission with On-Line FE ",
+    "votes": 49,
+    "source": "priority"
+  },
+  {
+    "ref": "cstein06/tutorial-to-the-g-research-crypto-competition",
+    "title": "Tutorial to the G-Research Crypto Competition",
+    "votes": 2340,
+    "source": "votes"
+  },
+  {
+    "ref": "julian3833/g-research-starter-lgbm-pipeline",
+    "title": "🪙💲 G-Research- Starter LGBM Pipeline",
+    "votes": 757,
+    "source": "votes"
+  },
+  {
+    "ref": "julian3833/g-research-using-the-overlap-fully-lb-0-99",
+    "title": "🪙💲 G-Research- Using the overlap fully [LB=0.99]",
+    "votes": 728,
+    "source": "votes"
+  },
+  {
+    "ref": "sohier/detailed-api-introduction",
+    "title": "Detailed API Introduction",
+    "votes": 698,
+    "source": "votes"
+  },
+  {
+    "ref": "iamleonie/time-series-interpreting-acf-and-pacf",
+    "title": "Time Series: Interpreting ACF and PACF",
+    "votes": 630,
+    "source": "votes"
+  },
+  {
+    "ref": "odins0n/exploring-time-series-plots-beginners-guide",
+    "title": "📈Exploring Time Series plots: Beginners Guide📈",
+    "votes": 484,
+    "source": "votes"
+  },
+  {
+    "ref": "neomatrix369/everything-you-can-do-with-a-time-series-stocks",
+    "title": "Everything you can do with a time series (stocks)",
+    "votes": 322,
+    "source": "votes"
+  },
+  {
+    "ref": "metathesis/torch-lstm-baseline-training-updated",
+    "title": "Torch 🔥 LSTM Baseline + Training 💪 (Updated)",
+    "votes": 310,
+    "source": "votes"
+  },
+  {
+    "ref": "odins0n/g-research-plots-eda",
+    "title": "📊 G-Research Plots + EDA 📊",
+    "votes": 302,
+    "source": "votes"
+  },
+  {
+    "ref": "h1yung/crypto-forecasting-using-lgbm",
+    "title": "📈 Crypto Forecasting Using LGBM 🚀",
+    "votes": 297,
+    "source": "votes"
+  },
+  {
+    "ref": "sudalairajkumar/simple-exploration-notebook-crypto-forecasting",
+    "title": "Simple Exploration Notebook - Crypto Forecasting",
+    "votes": 262,
+    "source": "votes"
+  },
+  {
+    "ref": "alexfir/recreating-target",
+    "title": "Recreating Target",
+    "votes": 245,
+    "source": "votes"
+  },
+  {
+    "ref": "julian3833/proposal-for-a-meaningful-lb-strict-lgbm",
+    "title": "🪙💲 Proposal for a meaningful LB + Strict LGBM ",
+    "votes": 230,
+    "source": "votes"
+  },
+  {
+    "ref": "junjitakeshima/crypto-beginner-s-try-for-simple-lgbm-en-jp",
+    "title": "[Crypto] Beginner's Try for simple LGBM (En/Jp)",
+    "votes": 225,
+    "source": "votes"
+  },
+  {
+    "ref": "nrcjea001/lgbm-embargocv-weightedpearson-lagtarget",
+    "title": "LGBM+EmbargoCV+WeightedPearson+LagTarget",
+    "votes": 203,
+    "source": "votes"
+  }
+]

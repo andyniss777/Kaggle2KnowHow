@@ -1,0 +1,73 @@
+{
+  "competition": "home-credit-default-risk",
+  "kernel_ref": "automated-feature-engineering-basics",
+  "scenario_tag": "多表关联数据的自动特征工程",
+  "data_characteristics": {
+    "data_type": "多表",
+    "sample_size": "小（仅使用前1000行进行演示）",
+    "imbalance_ratio": "未明确说明，比赛数据通常负样本占多数（约92%为0，8%为1）",
+    "feature_count": "原始特征数量因表而异，application_train约120列，其他表数十列不等"
+  },
+  "feature_strategies": [
+    {
+      "name": "深度特征合成（DFS）自动生成聚合与转换特征",
+      "logic": "定义实体集（EntitySet），将各表添加为实体并指定索引和关系，调用ft.dfs()自动计算每个子表相对于父表的统计聚合（如均值、最大值、标准差、计数）和转换特征（如时间差、比率）",
+      "why_it_works": "自动挖掘跨表间的汇总统计量，捕获客户在其他金融机构的信用行为模式，减少手工特征工程，能发现人类难以想到的组合特征",
+      "importance": "high",
+      "code_snippet": "es = ft.EntitySet(id='clients')\nes = es.entity_from_dataframe(entity_id='app_train', ...)\nes = es.entity_from_dataframe(entity_id='bureau', ...)\nes = es.add_relationship(...)\nfeature_matrix, feature_names = ft.dfs(entityset=es, target_entity='app_train', max_depth=2, agg_primitives=['mean','max','std'], trans_primitives=['day','month'], verbose=True)"
+    }
+  ],
+  "cv_strategy": {
+    "method": "未在Notebook中明确指定，常见实践为StratifiedKFold",
+    "split_logic": "按标签分层抽样",
+    "leakage_prevention": "未提及，但自动特征工程基于历史数据，需确保测试集在训练时不可见（通常通过时间或客户区分）",
+    "n_folds": 5
+  },
+  "lgb_params": {
+    "final_params": {},
+    "tuning_order": [],
+    "most_sensitive_params": []
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "限制数据量为前1000行加速原型验证",
+      "description": "对每个表按SK_ID_CURR排序后仅保留前1000行，使自动特征工程能在Kaggle Kernel时间内完成",
+      "gain": "显著缩短运行时间，便于快速迭代",
+      "essence": "小样本快速验证流程"
+    },
+    {
+      "trick": "利用Featuretools定义实体关系自动生成特征",
+      "description": "将application_train设为目标实体，bureau、previous、cash等作为子实体，通过ft.dfs一次性生成多表聚合特征",
+      "gain": "自动化生成数百至数千新特征，提升模型表现",
+      "essence": "自动特征工程代替手动groupby+merge"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "特征数量爆炸导致计算和内存压力",
+      "why": "DFS默认生成所有可能的组合，max_depth较大时特征数量指数增长",
+      "how_to_avoid": "限制max_depth（如1或2）、选择有意义的聚合原语、手动筛选重要特征"
+    },
+    {
+      "what": "关系定义错误导致特征语义混乱",
+      "why": "需确保父子表关系准确（如SK_ID_CURR连接正确），否则产生错误的聚合结果",
+      "how_to_avoid": "仔细核对数据模式图（Home Credit提供的ER图），验证关系基数"
+    }
+  ],
+  "applicable_when": [
+    "多张结构化表格且存在明确的主外键关系",
+    "需要自动化生成大量特征以提升模型上限",
+    "数据量适中或可分布式计算（单机内存受限时需抽样或优化）"
+  ],
+  "not_applicable_when": [
+    "仅有单张表格（无跨表聚合需求）",
+    "表格间关系不清晰或不存在",
+    "计算资源极度受限且不需要过多特征"
+  ]
+}

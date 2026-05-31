@@ -1,0 +1,114 @@
+{
+  "competition": "amex-default-prediction",
+  "kernel_ref": "rapids-cudf-feature-engineering-xgb",
+  "scenario_tag": "信用卡违约预测，客户时序行为数据，GPU加速特征工程与XGBoost建模",
+  "data_characteristics": {
+    "data_type": "时序多行单表（每个客户多条交易记录）",
+    "sample_size": "大（训练集约450万条，测试集约1136万条）",
+    "imbalance_ratio": "类别不平衡（正样本违约比例较低，约10%左右，具体未给出）",
+    "feature_count": "原始特征约190+，经过特征工程后约300+"
+  },
+  "feature_strategies": [
+    {
+      "name": "after-pay 特征",
+      "logic": "对于选定的消费类特征（B_11, B_14, B_17, D_39, D_131, S_16, S_23）与支付特征（P_2, P_3）做减法：feature - payment",
+      "why_it_works": "从余额/消费中扣除支付金额，反映客户净借贷行为，提供新信息",
+      "importance": "high",
+      "code_snippet": "for bcol in [f'B_{i}' for i in [11,14,17]]+['D_39','D_131']+[f'S_{i}' for i in [16,23]]:\n    for pcol in ['P_2','P_3']:\n        if bcol in df.columns:\n            df[f'{bcol}-{pcol}'] = df[bcol] - df[pcol]"
+    },
+    {
+      "name": "客户级聚合统计特征（mean/std）",
+      "logic": "对所有数值特征按customer_ID分组，计算均值（mean）和标准差（std），结果拼接到每个客户的最新记录上",
+      "why_it_works": "捕捉客户行为的时间序列分布特征（集中趋势和波动性），对时序数据有效",
+      "importance": "high",
+      "code_snippet": "dg = df.groupby('customer_ID').agg({col:['mean','std'] for col in cols})\nout_cols = []\nfor col in cols:\n    out_cols.extend([f'{col}_{stat}' for stat in ['mean','std']])\ndg.columns = out_cols\ndg = dg.reset_index()"
+    },
+    {
+      "name": "保留每个客户最新记录",
+      "logic": "对每个customer_ID保留时间上最后一条记录（去重），使用df.drop_duplicates('customer_ID', keep='last')",
+      "why_it_works": "将时序数据转换为静态样本，同时保留最新状态，避免重复样本",
+      "importance": "medium",
+      "code_snippet": "df = df.drop_duplicates('customer_ID', keep='last')"
+    },
+    {
+      "name": "数值特征四舍五入到2位小数",
+      "logic": "对所有非分类、非排除列执行df[col] = df[col].round(2)",
+      "why_it_works": "减少数据精度，加速GPU计算，同时可能避免过拟合",
+      "importance": "low",
+      "code_snippet": "for col in df.columns:\n    if col not in not_used+cat_cols:\n        df[col] = df[col].round(2)"
+    }
+  ],
+  "cv_strategy": {
+    "method": "未明确（推测为时序或随机划分）",
+    "split_logic": "Notebook未提供验证切分逻辑，仅提到CV score 0.795，可能为5折或时间序列折",
+    "leakage_prevention": "使用每客户最新记录，避免未来信息泄露；对测试数据按客户分组切片读取，保证同客户同组",
+    "n_folds": 5
+  },
+  "lgb_params": {},
+  "xgb_params": {
+    "objective": "binary:logistic",
+    "tree_method": "gpu_hist",
+    "max_depth": 7,
+    "subsample": 0.88,
+    "colsample_bytree": 0.5,
+    "gamma": 1.5,
+    "min_child_weight": 8,
+    "lambda": 70,
+    "eta": 0.03,
+    "num_boost_round": 2600,
+    "early_stopping_rounds": 500
+  },
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "GPU端到端加速（RAPIDS cuDF + XGBoost GPU）",
+      "description": "使用cuDF进行数据读取、特征工程、聚合，XGBoost使用gpu_hist方法，全流程GPU加速，训练20分钟、测试5分钟",
+      "gain": "速度至少提升10倍以上（相比CPU）",
+      "essence": "利用GPU并行计算加速大数据处理与模型训练"
+    },
+    {
+      "trick": "流式预测（分批处理测试集）",
+      "description": "将测试数据按客户分组后分成chunks（默认4块），每次读取一块进行特征工程和预测，防止GPU OOM",
+      "gain": "可扩展至任意大测试集，内存可控",
+      "essence": "分而治之，避免一次性加载全量数据"
+    },
+    {
+      "trick": "after-pay特征构建",
+      "description": "消费/余额减去支付金额，生成新特征",
+      "gain": "提升模型区分度（LB 0.795）",
+      "essence": "引入用户净借贷行为的先验知识"
+    },
+    {
+      "trick": "放弃差分特征",
+      "description": "在合并聚合统计特征后，删除所有_diff结尾的列（drop diff_cols）",
+      "gain": "减少冗余特征，防止过拟合",
+      "essence": "特征选择：聚合统计已包含时间差异信息，差分特征可能噪音"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "cuDF merge会改变行顺序",
+      "why": "cuDF的merge操作不保证原始顺序，导致后续排序混乱",
+      "how_to_avoid": "在preprocess中先添加row_id列，merge后按row_id排序恢复顺序，再删除row_id"
+    },
+    {
+      "what": "测试集客户行为序列长度不同，直接分块可能破坏同客户连续性",
+      "why": "简单的行号分块可能将同一客户的记录分到不同块，影响聚合特征计算",
+      "how_to_avoid": "先计算每个客户的记录数累积和（cus_count），按累积和切分，保证同一客户的所有记录在同一块"
+    }
+  ],
+  "applicable_when": [
+    "时序数据且每个主体有多条记录",
+    "数据量大且可获取GPU资源",
+    "需要快速迭代的场景"
+  ],
+  "not_applicable_when": [
+    "数据量小，GPU加速无优势",
+    "无时序多行结构",
+    "对可解释性要求极高，大量交叉特征可能降低可解释性"
+  ]
+}

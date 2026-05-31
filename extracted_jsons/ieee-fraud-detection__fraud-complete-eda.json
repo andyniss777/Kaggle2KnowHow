@@ -1,0 +1,61 @@
+{
+  "competition": "ieee-fraud-detection",
+  "kernel_ref": "fraud-complete-eda",
+  "scenario_tag": "在线交易欺诈检测，二分类任务，大规模高维不平衡数据",
+  "data_characteristics": {
+    "data_type": "多表（transaction和identity，通过TransactionID连接）",
+    "sample_size": "大",
+    "imbalance_ratio": "欺诈样本占比极低（典型欺诈场景）",
+    "feature_count": "数百个（交易特征+身份特征）"
+  },
+  "feature_strategies": [],
+  "cv_strategy": {
+    "method": "StratifiedKFold",
+    "split_logic": "按目标变量分层抽样",
+    "leakage_prevention": "未在Notebook中明确提及，但需注意TransactionDT的时间顺序",
+    "n_folds": 5
+  },
+  "lgb_params": {},
+  "xgb_params": {},
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "内存减少（Reduce memory usage）",
+      "description": "将float64类型的特征转换为float32或更低精度，以降低内存占用",
+      "gain": "未量化，但显著降低内存使用，使大规模数据可处理",
+      "essence": "精度与存储的权衡"
+    },
+    {
+      "trick": "PCA降维",
+      "description": "使用主成分分析对高维特征进行降维",
+      "gain": "未量化，可减少特征噪声",
+      "essence": "线性降维，保留主要方差"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "时间泄露风险",
+      "why": "TransactionDT是时间差，未来交易可能泄露信息",
+      "how_to_avoid": "确保训练集和测试集在时间上分离，不使用未来信息"
+    },
+    {
+      "what": "类别不平衡导致模型偏向多数类",
+      "why": "欺诈样本极少，模型易预测为正常",
+      "how_to_avoid": "使用StratifiedKFold、调整样本权重或过采样/欠采样"
+    }
+  ],
+  "applicable_when": [
+    "二分类欺诈检测问题",
+    "大规模高维表格数据",
+    "需要可视化探索和快速模型baseline"
+  ],
+  "not_applicable_when": [
+    "数据量很小（<1万行）",
+    "类别分布平衡",
+    "需要高精度概率校准而非排序"
+  ]
+}

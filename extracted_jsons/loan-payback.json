@@ -1,0 +1,146 @@
+{
+  "competition": "new_kaggle",
+  "kernel_ref": "loan-payback",
+  "scenario_tag": "个人信贷违约二分类预测（贷款是否偿还）",
+  "data_characteristics": {
+    "data_type": "单表",
+    "sample_size": "中（约10万行，具体未给出，但从CV折数10推测中等规模）",
+    "imbalance_ratio": "未明确说明，但使用AUC评估，隐含可能存在一定不平衡",
+    "feature_count": "原始特征数约15-20个（由df.columns.tolist推测），经特征工程扩展后约40-50个",
+    "target_type": "分类（二分类）"
+  },
+  "feature_strategies": [
+    {
+      "name": "目标编码（Target Encoding）",
+      "logic": "对分类特征（cols）计算每个类别在训练集上的目标均值，采用K折交叉验证（n_splits=10）生成OOF编码，避免标签泄露；对测试集用全局均值映射，未见类别用全局均值填充。",
+      "why_it_works": "将高基数分类特征的类别统计信息转化为数值，捕捉类别与目标之间的非线性关系，提升模型对类别特征的利用效率。",
+      "importance": "high",
+      "code_snippet": "def target_encoding(train, predict, n_splits=8):\n    kf = KFold(n_splits=n_splits, shuffle=True, random_state=42)\n    for col in cols:\n        oof = np.zeros(len(train))\n        for tr_idx, val_idx in kf.split(train):\n            tr_fold = train.iloc[tr_idx]\n            fold_map = tr_fold.groupby(col)[target].mean()\n            oof[val_idx] = train[col].iloc[val_idx].map(fold_map).fillna(target_global)\n        mean_features_train[f'mean_{col}'] = oof\n        global_map = train.groupby(col)[target].mean()\n        mean_features_test[f'mean_{col}'] = predict[col].map(global_map).fillna(target_global)"
+    },
+    {
+      "name": "频率编码（Frequency Encoding）",
+      "logic": "对每个分类特征计算其在训练集中的出现频次，映射到训练集和测试集中；测试集中未见类别用整体平均频次填充。",
+      "why_it_works": "捕捉类别出现频率与目标之间的关联，例如稀有类别可能对应更高或更低违约风险，同时避免高基数导致的稀疏性。",
+      "importance": "medium",
+      "code_snippet": "freq = df[col].value_counts()\nfreq_features_train[f'{col}_freq'] = df[col].map(freq)\nfreq_features_test[f'{col}_freq'] = df_test[col].map(freq).fillna(default_value)"
+    },
+    {
+      "name": "分箱编码（Quantile Binning）",
+      "logic": "对数值特征按分位数分成q个箱（q=5,10,15），将每个样本映射到箱号；训练集用pd.qcut，测试集用训练集的分位点边界（pd.cut）映射，处理边界一致。",
+      "why_it_works": "将连续特征离散化，降低异常值影响，捕捉非线性趋势，同时可减少过拟合。",
+      "importance": "medium",
+      "code_snippet": "for q in (5, 10, 15):\n    t_bins, edges = pd.qcut(df[col], q=q, labels=False, retbins=True, duplicates='drop')\n    bin_features_train[f'{col}_bin{q}'] = t_bins\n    bin_features_test[f'{col}_bin{q}'] = pd.cut(df_test[col], bins=edges, labels=False, include_lowest=True)"
+    },
+    {
+      "name": "子等级提取（Subgrade Extraction）",
+      "logic": "从 grade_subgrade 列中提取首个字符为等级（A,B,C...），后续数字为子等级（整数），分别作为新特征。",
+      "why_it_works": "拆分组合特征，等级字母代表大类风险，子等级数字代表细粒度排序，两者均对违约有强预测性。",
+      "importance": "high",
+      "code_snippet": "df['subgrade'] = df['grade_subgrade'].str[1:].astype(int)\ndf['grade']    = df['grade_subgrade'].str[0]"
+    }
+  ],
+  "cv_strategy": {
+    "method": "LightGBM内置正则交叉验证（lgb.cv）",
+    "split_logic": "10折分层抽样（Stratified K-Fold），保持每折目标分布与整体一致",
+    "leakage_prevention": "特征工程中的目标编码使用了K折OOF，避免使用全量目标信息；测试集特征映射基于训练集全局统计，无标签泄露",
+    "n_folds": 10
+  },
+  "lgb_params": {
+    "final_params": {
+      "objective": "binary",
+      "metric": "auc",
+      "boosting_type": "gbdt",
+      "learning_rate": 0.03,
+      "num_leaves": 80,
+      "max_depth": 6,
+      "min_child_samples": 20,
+      "colsample_bytree": 0.8,
+      "subsample": 0.8,
+      "subsample_freq": 2,
+      "feature_fraction": 0.85,
+      "bagging_fraction": 0.9,
+      "reg_alpha": 0.2,
+      "reg_lambda": 0.4,
+      "min_split_gain": 0.01,
+      "min_data_in_leaf": 40,
+      "n_jobs": -1,
+      "device": "gpu",
+      "verbose": -1,
+      "random_state": 42,
+      "n_estimators": "由早停确定的最优轮数+100"
+    },
+    "tuning_order": [
+      "初始设置较低学习率（0.03）和较大num_leaves（80）",
+      "使用正则化参数（reg_alpha, reg_lambda, min_split_gain, min_data_in_leaf）防止过拟合",
+      "通过lgb.cv早停确定最优迭代次数"
+    ],
+    "most_sensitive_params": [
+      "num_leaves",
+      "learning_rate",
+      "reg_alpha",
+      "reg_lambda",
+      "min_data_in_leaf"
+    ]
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": "未使用集成，仅单模型LightGBM"
+  },
+  "key_tricks": [
+    {
+      "trick": "目标编码 + K折交叉验证防泄露",
+      "description": "对每个分类特征，在训练集内做K折目标编码，避免使用未来信息；测试集用全局均值进行映射",
+      "gain": "显著提升分类特征利用效率，尤其高基数特征，CV AUC稳定提升",
+      "essence": "标签平滑与交叉验证结合"
+    },
+    {
+      "trick": "手动特征筛选（移除冗余/低效特征）",
+      "description": "根据EDA后经验移除 education_level, loan_purpose, interest_rate 等特征，以及部分的频率编码和分箱特征（如 credit_score_bin5, loan_amount_bin5, mean_subgrade 等）",
+      "gain": "减少噪声，提升泛化能力，降低过拟合风险",
+      "essence": "特征选择与领域知识结合"
+    },
+    {
+      "trick": "双正则化 + 早停",
+      "description": "同时使用L1（reg_alpha）和L2（reg_lambda）正则，配合min_data_in_leaf和min_split_gain，再用早停确定最佳迭代次数",
+      "gain": "强防过拟合，AUC稳定且无退化",
+      "essence": "正则与提前停止互补"
+    },
+    {
+      "trick": "数值特征分箱生成新特征",
+      "description": "对连续特征如 credit_score, loan_amount 做5/10/15分位箱，增加非线性表达能力，且分箱后特征可与原始连续特征共同使用",
+      "gain": "捕捉单调性之外的局部模式",
+      "essence": "离散化增强鲁棒性"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "目标编码中测试集未见类别使用全局均值填充",
+      "why": "如果测试集出现大量训练集中未出现的类别，全局均值可能偏离真实分布，导致预测偏差",
+      "how_to_avoid": "可考虑使用平滑目标编码（如加贝叶斯先验）或使用交叉验证编码时的全局均值作为回退，同时监控测试集频次分布"
+    },
+    {
+      "what": "分箱边界不一致导致测试集映射失效",
+      "why": "pd.qcut对训练集生成的edges在测试集上可能无法覆盖极端值（小于最小或大于最大），pd.cut默认会返回NaN",
+      "how_to_avoid": "设置include_lowest=True，并考虑对超出边界的值进行截断或放入边界箱（如-1）"
+    },
+    {
+      "what": "手动移除特征可能引入主观偏差",
+      "why": "仅凭经验或在初步EDA中认为某些特征不重要而直接删除，可能损失重要信号",
+      "how_to_avoid": "使用特征重要性排序或递归特征消除（RFE）辅助决策，或保留并用模型自动忽略"
+    }
+  ],
+  "applicable_when": [
+    "分类特征基数较高（如几十上百种类别）",
+    "数值特征存在明显非线性关系或异常值",
+    "数据量中等（万级以上）且目标分布相对稳定",
+    "有明确分类与数值混合特征，且需快速获取高AUC基线"
+  ],
+  "not_applicable_when": [
+    "特征数量极少（<5）且均为数值，此时简单逻辑回归或单棵树可能更优",
+    "目标极度不平衡（<1%正样本），此时目标编码可能不稳定，需特殊处理",
+    "测试集分布与训练集差异极大（数据漂移），目标编码和分箱将失效",
+    "需要高度可解释性，工程化特征不易解释"
+  ]
+}

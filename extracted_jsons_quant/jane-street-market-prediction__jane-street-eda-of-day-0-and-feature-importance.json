@@ -1,0 +1,101 @@
+{
+  "competition": "jane-street-market-prediction",
+  "kernel_ref": "jane-street-eda-of-day-0-and-feature-importance",
+  "task_type": "allocation",
+  "market_scope": "cross_section",
+  "data_characteristics": {
+    "frequency": "minute",
+    "data_type": "order_book",
+    "online_constraint": "time_series_api",
+    "sample_weight_used": true
+  },
+  "feature_strategies": [
+    {
+      "name": "lag",
+      "logic": "Notebook 中明确出现 lag 相关特征或处理逻辑。",
+      "why_it_works": "该类特征直接对应量化交易中的时序、截面或微观结构信号。",
+      "scope": "time_series",
+      "code_snippet": "from pandas.plotting import lag_plot\nimport matplotlib.pyplot as plt\nimport seaborn as sns\nimport plotly.express as px\nimport plotly.graph_objects as go\ncolorMap = sns.light_palette(\"blue\", as_cmap=True)"
+    },
+    {
+      "name": "rolling",
+      "logic": "Notebook 中明确出现 rolling 相关特征或处理逻辑。",
+      "why_it_works": "该类特征直接对应量化交易中的时序、截面或微观结构信号。",
+      "scope": "time_series",
+      "code_snippet": "* [\"*Purged Rolling Time Series CV Split*\"](https://www.kaggle.com/marketneutral/purged-rolling-time-series-cv-split) written by [marketneutral](https://www.kaggle.com/marketneutral)\n\n### <center style=\"background-color:LightGreen; width:40%;\">Thank you for your time.</center>\n\nPostscript:\n"
+    },
+    {
+      "name": "volatility",
+      "logic": "Notebook 中明确出现 volatility 相关特征或处理逻辑。",
+      "why_it_works": "该类特征直接对应量化交易中的时序、截面或微观结构信号。",
+      "scope": "time_series",
+      "code_snippet": "Here is a histogram of the number of trades per day (it has been [suggested](https://www.kaggle.com/c/jane-street-market-prediction/discussion/201930#1125847) that the number of trades per day is an indication of the [volatility](https://www.investopedia.com/terms/v/volatility.asp) that day)\n\n[代码]\nplt.figure(figsize = (12,4))\n# the minimum has been set to 1000 so as not to draw the partial days like day 2 and day 294\n# the maximum number of trades per day is 18884"
+    },
+    {
+      "name": "rank",
+      "logic": "Notebook 中明确出现 rank 相关特征或处理逻辑。",
+      "why_it_works": "该类特征直接对应量化交易中的时序、截面或微观结构信号。",
+      "scope": "cross_section",
+      "code_snippet": "However, the global feature importance ranking does not tell the whole story, and in the notebook [\"*TabNet and interpretability: Jane Street example*\"](https://www.kaggle.com/carlmcbrideellis/tabnet-and-interpretability-jane-street-example) thanks to [TabNet](https://www.kaggle.com/carlmcbrideellis/jane-street-tabnet-3-0-0-starter-notebook) one can inspect which features were important for each and every calculation, and one can see that the process is much more dynamic than a static overall ranking would suggest.\n\n<a class=\"anchor\" id=\"Pearson\"></a>\n## <center style=\"background-color:Gainsbo"
+    },
+    {
+      "name": "feature",
+      "logic": "Notebook 中明确出现 feature 相关特征或处理逻辑。",
+      "why_it_works": "该类特征直接对应量化交易中的时序、截面或微观结构信号。",
+      "scope": "cross_section",
+      "code_snippet": "* [The features](#features)\n* [The `features.csv` file](#features_file)\n* [Action](#action)\n* [The first day (\"day 0\")](#day_0)\n* [Are there any missing values?](#missing_values)\n* [Is there any missing data: Days 2 and 294](#missing_data)"
+    }
+  ],
+  "validation_strategy": {
+    "method": "time_series_split",
+    "split_logic": "从 notebook 文本中检测到时序/折数关键词，推断为时间序列或分折验证。",
+    "leakage_prevention": "优先保留 purged/embargo/time split 等做法；未检测到时标记为需人工复核。",
+    "metric_alignment": "依据比赛与 notebook 提及的 utility/sharpe/pearson/mae/r2 等指标做对齐。"
+  },
+  "modeling": {
+    "models": [
+      "TabNet"
+    ],
+    "objective": "基于 allocation 任务的 notebook 启发式推断目标。",
+    "sample_weight_handling": "检测到 weight 相关字段",
+    "post_processing": [
+      "rank normalization",
+      "thresholding",
+      "clipping",
+      "ensemble blending"
+    ]
+  },
+  "ensemble": {
+    "method": "ensemble",
+    "why": "Notebook 文本中出现 ensemble/blend 或多模型关键词。",
+    "execution_layer": "prediction blending"
+  },
+  "execution_constraints": [
+    "notebook_runtime_limit",
+    "competition_runtime_limit"
+  ],
+  "key_tricks": [
+    {
+      "trick": "heuristic_keyword_summary",
+      "description": "从 notebook 文本中提取高频建模关键词并转成结构化摘要。",
+      "gain": "在无 API key 环境下仍可继续构建基础知识库。",
+      "essence": "先保留可验证的显式信息，再由后续汇总阶段做共性抽象。"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "当前结果来自本地启发式抽取而非 LLM 深度理解。",
+      "why": "环境中缺少 API 认证，无法调用远端模型做语义提炼。",
+      "how_to_avoid": "补齐 API key 后重跑 analyze_quant.py 获得更高质量抽取。"
+    }
+  ],
+  "applicable_when": [
+    "需要离线先构建基础结构化知识库",
+    "需要快速统计 notebook 中显式出现的模型/验证/特征关键词"
+  ],
+  "not_applicable_when": [
+    "需要精细归纳复杂代码隐含逻辑",
+    "需要高质量自然语言提炼和方法抽象"
+  ],
+  "extraction_mode": "heuristic"
+}

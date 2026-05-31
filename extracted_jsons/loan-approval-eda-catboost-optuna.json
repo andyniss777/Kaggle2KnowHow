@@ -1,0 +1,115 @@
+{
+  "competition": "new_kaggle",
+  "kernel_ref": "loan-approval-eda-catboost-optuna",
+  "scenario_tag": "个人信贷违约二分类",
+  "data_characteristics": {
+    "data_type": "单表",
+    "sample_size": "中",
+    "imbalance_ratio": "大致均衡（约50%）",
+    "feature_count": "原始11个，工程后约17个",
+    "target_type": "分类"
+  },
+  "feature_strategies": [
+    {
+      "name": "loan_to_income",
+      "logic": "(loan_amnt / person_income) - loan_percent_income，然后转为字符串再转为类别",
+      "why_it_works": "量化贷款金额相对于收入的比例与已提供的百分比之间的差异，反映还款压力",
+      "importance": "high",
+      "code_snippet": "df['loan_to_income'] = ((df['loan_amnt'] / df['person_income']) - df['loan_percent_income']).astype('string').astype('category')"
+    },
+    {
+      "name": "age_income_interaction",
+      "logic": "person_age * person_income，然后转为字符串再转为类别",
+      "why_it_works": "年龄与收入的乘积捕捉不同年龄段收入能力的交互效应，可反映还款潜力",
+      "importance": "medium",
+      "code_snippet": "df['age_income_interaction'] = (df['person_age'] * df['person_income']).astype('string').astype('category')"
+    },
+    {
+      "name": "loan_to_emp_length_ratio",
+      "logic": "loan_amnt / person_emp_length（缺失用均值填充），然后转为字符串再转为类别",
+      "why_it_works": "贷款金额与就业年限之比，衡量就业稳定性与贷款规模的匹配度",
+      "importance": "medium",
+      "code_snippet": "df['loan_to_emp_length_ratio'] = (df['loan_amnt'] / df['person_emp_length'].replace({'None': original['person_emp_length'].mean()}).astype('float')).astype('string').astype('category')"
+    },
+    {
+      "name": "monthly_debt",
+      "logic": "loan_amnt * (1 + loan_int_rate（缺失用均值替换）) / 12，然后转为字符串再转为类别",
+      "why_it_works": "估算每月需偿还的债务金额，直接反映还款负担",
+      "importance": "high",
+      "code_snippet": "df['monthly_debt'] = (df['loan_amnt'] * (1 + df['loan_int_rate'].replace({'None': original['loan_int_rate'].mean()})) / 12)"
+    },
+    {
+      "name": "dti_ratio",
+      "logic": "monthly_debt / (person_income/12)，然后转为字符串再转为类别",
+      "why_it_works": "债务收入比，经典信用风险评估指标，越高违约风险越大",
+      "importance": "high",
+      "code_snippet": "df['dti_ratio'] = (df['monthly_debt'] / monthly_income).astype('string').astype('category')"
+    },
+    {
+      "name": "risk_flag",
+      "logic": "若 cb_person_default_on_file='Y' 且 loan_grade 为 C、D、E 则置1，否则0，转为类别",
+      "why_it_works": "综合历史违约记录和贷款评级，直接标记高风险组合，增强模型对坏客户的识别",
+      "importance": "high",
+      "code_snippet": "df['risk_flag'] = np.where((df['cb_person_default_on_file'] == 'Y') & (df['loan_grade'].isin(['C', 'D', 'E'])), 1, 0)"
+    }
+  ],
+  "cv_strategy": {
+    "method": "StratifiedKFold",
+    "split_logic": "按目标变量分层抽样，保持每折类别比例",
+    "leakage_prevention": "无特殊防穿越设计（非时序数据）",
+    "n_folds": 5
+  },
+  "lgb_params": {
+    "final_params": {},
+    "tuning_order": [],
+    "most_sensitive_params": []
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "对抗验证（Adversarial Validation）",
+      "description": "使用随机森林区分原始数据与竞赛数据，通过ROC-AUC判断分布差异，决定是否合并数据",
+      "gain": "避免因数据分布不一致导致的过拟合或泛化下降",
+      "essence": "无监督域适应思想，量化数据漂移"
+    },
+    {
+      "trick": "Optuna自动调参+CatBoost",
+      "description": "使用TPESampler对CatBoostClassifier进行超参数搜索，仅展示导入和定义，未显示调参过程",
+      "gain": "高效找到较优超参数组合",
+      "essence": "贝叶斯优化搜索超参数空间"
+    },
+    {
+      "trick": "类别特征预处理技巧",
+      "description": "将数值特征先转为字符串再转为pandas category类型，使CatBoost自动识别为类别特征",
+      "gain": "无需手动指定cat_features参数，简化代码",
+      "essence": "利用CatBoost对类别特征的自动处理能力"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "数值特征通过astype('string').astype('category')编码会丢失数值顺序信息",
+      "why": "将连续数值离散化为无序类别，CatBoost仅考虑类别间差异，忽略大小关系，可能导致模型学习能力下降",
+      "how_to_avoid": "保留数值特征原始类型并由CatBoost自动处理，或使用OrdinalEncoder保留顺序"
+    },
+    {
+      "what": "缺失值使用'None'字符串填充后转为类别",
+      "why": "将数值型缺失值视为一个类别，可能引入噪声，尤其在贷款金额、利率等连续特征中",
+      "how_to_avoid": "使用均值/中位数填充或CatBoost内置缺失值处理（默认将缺失视为单独类别）"
+    }
+  ],
+  "applicable_when": [
+    "数据分布可能存在漂移（如训练集与测试集不一致），需要验证合并可行性",
+    "使用CatBoost模型且希望自动处理类别特征",
+    "需要快速构建大量衍生特征进行探索"
+  ],
+  "not_applicable_when": [
+    "特征已为高质量数值且顺序信息关键时，避免无差别的类别化处理",
+    "数据分布一致且不需要对抗验证时",
+    "模型不支持类别特征自动处理时"
+  ]
+}

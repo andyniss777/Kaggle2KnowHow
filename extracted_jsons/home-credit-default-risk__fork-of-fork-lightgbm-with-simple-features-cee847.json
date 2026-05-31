@@ -1,0 +1,174 @@
+{
+  "competition": "home-credit-default-risk",
+  "kernel_ref": "fork-of-fork-lightgbm-with-simple-features-cee847",
+  "scenario_tag": "多源信贷数据风控建模，融合静态申请表、征信局账户及历史申请行为特征",
+  "data_characteristics": {
+    "data_type": "多表",
+    "sample_size": "大（训练集约30万，测试集约5万）",
+    "imbalance_ratio": "约8:1（正样本8%，负样本92%）",
+    "feature_count": "原始基础特征约120+，经特征工程后约300+"
+  },
+  "feature_strategies": [
+    {
+      "name": "比率特征（信用/年金、信用/商品价等）",
+      "logic": "AMT_CREDIT / AMT_ANNUITY, AMT_CREDIT / AMT_GOODS_PRICE 等",
+      "why_it_works": "捕捉借款人还款能力与贷款额度之间的比例关系，反映负担水平",
+      "importance": "high",
+      "code_snippet": "df['NEW_CREDIT_TO_ANNUITY_RATIO'] = df['AMT_CREDIT'] / df['AMT_ANNUITY']"
+    },
+    {
+      "name": "文档标志峰度特征",
+      "logic": "对多列FLAG_DOC特征计算峰度（kurtosis）",
+      "why_it_works": "借款人提交文档的数量分布形态可能隐含还款意愿或信息完备性",
+      "importance": "medium",
+      "code_snippet": "df['NEW_DOC_IND_KURT'] = df[docs].kurtosis(axis=1)"
+    },
+    {
+      "name": "收入按组织类型分组中位数映射",
+      "logic": "先计算各ORGANIZATION_TYPE下的AMT_INCOME_TOTAL中位数，再映射回原行",
+      "why_it_works": "相同组织类型的收入具有群体参照价值，可平滑个体异常值",
+      "importance": "high",
+      "code_snippet": "inc_by_org = df[['AMT_INCOME_TOTAL', 'ORGANIZATION_TYPE']].groupby('ORGANIZATION_TYPE').median()['AMT_INCOME_TOTAL']; df['NEW_INC_BY_ORG'] = df['ORGANIZATION_TYPE'].map(inc_by_org)"
+    },
+    {
+      "name": "外部评分乘积与均值/标准差",
+      "logic": "EXT_SOURCE_1/2/3的乘积、均值、标准差",
+      "why_it_works": "三个外部信用评分间的交互和波动性综合反映信用状况",
+      "importance": "high",
+      "code_snippet": "df['NEW_SOURCES_PROD'] = df['EXT_SOURCE_1'] * df['EXT_SOURCE_2'] * df['EXT_SOURCE_3']; df['NEW_EXT_SOURCES_MEAN'] = df[['EXT_SOURCE_1','EXT_SOURCE_2','EXT_SOURCE_3']].mean(axis=1); df['NEW_SCORES_STD'] = df[['EXT_SOURCE_1','EXT_SOURCE_2','EXT_SOURCE_3']].std(axis=1)"
+    },
+    {
+      "name": "年龄相关比率（工作/出生、车龄/出生等）",
+      "logic": "DAYS_EMPLOYED / DAYS_BIRTH, OWN_CAR_AGE / DAYS_BIRTH 等",
+      "why_it_works": "反映借款人生命周期阶段、稳定性与信用风险关联",
+      "importance": "medium",
+      "code_snippet": "df['NEW_EMPLOY_TO_BIRTH_RATIO'] = df['DAYS_EMPLOYED'] / df['DAYS_BIRTH']; df['NEW_CAR_TO_BIRTH_RATIO'] = df['OWN_CAR_AGE'] / df['DAYS_BIRTH']"
+    },
+    {
+      "name": "征信局账户聚合特征",
+      "logic": "对bureau和bureau_balance表按SK_ID_CURR聚合，统计天数、金额的mean/sum/max等，并区分活跃/关闭账户",
+      "why_it_works": "账户级历史行为（逾期、授信额度、分期数）的汇总统计是强预测因子",
+      "importance": "high",
+      "code_snippet": "bureau_agg = bureau.groupby('SK_ID_CURR').agg({...}); active_agg = active.groupby('SK_ID_CURR').agg(num_aggregations); closed_agg = closed.groupby('SK_ID_CURR').agg(num_aggregations)"
+    },
+    {
+      "name": "历史申请聚合特征",
+      "logic": "对previous_application表按SK_ID_CURR聚合金额、天数等，并计算申请额/授信额比率",
+      "why_it_works": "历史申请行为（如高额度拒绝、频繁申请）反映借款人资金需求紧迫度和信用轨迹",
+      "importance": "high",
+      "code_snippet": "prev_agg = prev.groupby('SK_ID_CURR').agg(num_aggregations); prev_agg.columns = pd.Index(['PREV_' + e[0] + '_' + e[1].upper() for e in prev_agg.columns.tolist()])"
+    },
+    {
+      "name": "分期付款/信用卡CASH聚合特征",
+      "logic": "对POS_CASH、credit_card等表按SK_ID_CURR聚合金额、额度、月度等信息",
+      "why_it_works": "信用卡及分期产品的使用情况（余额、额度利用率、逾期）直接关联还款能力",
+      "importance": "high",
+      "code_snippet": "pos = pd.read_csv('...'); pos_agg = pos.groupby('SK_ID_CURR').agg(num_aggregations)"
+    },
+    {
+      "name": "安装付款聚合特征",
+      "logic": "对installments_payments表按SK_ID_CURR聚合逾期天数、付款比率等",
+      "why_it_works": "实际还款记录中的逾期程度和还款不完整性是违约的最直接信号",
+      "importance": "high",
+      "code_snippet": "ins = pd.read_csv('...'); ins_agg = ins.groupby('SK_ID_CURR').agg(num_aggregations)"
+    }
+  ],
+  "cv_strategy": {
+    "method": "StratifiedKFold 分层5折",
+    "split_logic": "按目标变量分布分层抽样，保持每折正负样本比例与全集一致",
+    "leakage_prevention": "所有聚合特征均基于训练集和测试集分别构造（未见显式时间划分，但Home Credit数据无时间泄露）",
+    "n_folds": 5
+  },
+  "lgb_params": {
+    "final_params": {
+      "n_estimators": 10000,
+      "learning_rate": 0.02,
+      "num_leaves": 31,
+      "colsample_bytree": 0.8,
+      "subsample": 0.8,
+      "max_depth": -1,
+      "reg_alpha": 0.001,
+      "reg_lambda": 0.1,
+      "min_split_gain": 0.0,
+      "min_child_weight": 0.001,
+      "random_state": 42,
+      "n_jobs": -1,
+      "verbosity": -1
+    },
+    "tuning_order": [],
+    "most_sensitive_params": [
+      "learning_rate",
+      "num_leaves",
+      "n_estimators"
+    ]
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "将365243替换为NaN",
+      "description": "将DAYS_EMPLOYED中的特殊值365243（代表无业/异常）视为缺失值",
+      "gain": "防止模型学习到虚假的极端值，提升泛化能力",
+      "essence": "领域知识驱动的缺失值标记"
+    },
+    {
+      "trick": "删除大量低信息量FLAG_DOC特征",
+      "description": "直接删除了'FLAG_DOCUMENT_2'到'FLAG_DOCUMENT_21'共20个二进制特征",
+      "gain": "减少噪声和维度，轻度提升训练速度",
+      "essence": "特征筛选：基于业务经验认为这些文档标志几乎无区分度"
+    },
+    {
+      "trick": "区分活跃/关闭账户聚合",
+      "description": "对bureau表分别计算所有账户、活跃账户、关闭账户的聚合特征",
+      "why_it_works": "活跃账户反映当前负债压力，关闭账户反映历史信用表现，分开聚合增加信息粒度",
+      "essence": "细分窗口聚合"
+    },
+    {
+      "trick": "One-Hot编码后保留NaN类别",
+      "description": "one_hot_encoder中dummy_na=True，为缺失类别生成额外二进制列",
+      "why_it_works": "保留缺失信息，让模型自动学习缺失模式与违约的关系",
+      "essence": "缺失值作为独立类别"
+    },
+    {
+      "trick": "大规模聚合特征列命名规范",
+      "description": "使用'源表_原始列_聚合函数'的命名方式（如BURO_DAYS_CREDIT_MEAN）",
+      "why_it_works": "便于溯源和调试，避免特征冲突",
+      "essence": "工程化管理"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "DAYS_EMPLOYED中的365243未替换前直接使用会导致异常杠杆",
+      "why": "365243代表无业状态，数值量级远大于真实值，模型会倾斜",
+      "how_to_avoid": "根据领域知识替换为NaN或进行截断处理"
+    },
+    {
+      "what": "大量One-Hot编码导致特征维度膨胀",
+      "why": "类别较多的特征（如ORGANIZATION_TYPE）会生成大量稀疏列",
+      "how_to_avoid": "对高基数类别使用目标编码或二进制编码替代",
+      "available_additional_trick": "可用Label Encoding或frequency encoding"
+    },
+    {
+      "what": "内存消耗过高：多表合并后特征数量巨大",
+      "why": "同时加载bureau, previous, POS, credit_card, installments表并进行复杂聚合",
+      "how_to_avoid": "分批读取、及时gc.collect()、使用稀疏矩阵或数据降维",
+      "available_additional_trick": "该Notebook已使用了del和gc.collect进行内存管理"
+    }
+  ],
+  "applicable_when": [
+    "信贷违约预测场景",
+    "拥有多个关联子表（征信、历史申请、还款记录）的结构化数据",
+    "特征工程可手工构造比率、聚合统计等强特征",
+    "目标变量为二分类且存在类别不平衡"
+  ],
+  "not_applicable_when": [
+    "纯时序预测且需要严格时间序列交叉验证（非随机划分）",
+    "高维稀疏数据且无法进行聚合（如文本、图像）",
+    "数据量极小（<1000样本），聚合特征会过拟合",
+    "计算资源极度受限无法容纳多表merge"
+  ]
+}

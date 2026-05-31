@@ -1,0 +1,72 @@
+{
+  "competition": "ieee-fraud-detection",
+  "kernel_ref": "eda-and-models",
+  "scenario_tag": "信用卡交易欺诈检测，二分类，高度不平衡",
+  "data_characteristics": {
+    "data_type": "多表（transaction和identity表）",
+    "sample_size": "大（>50万条交易）",
+    "imbalance_ratio": "高度不平衡，正样本（欺诈）占比极低",
+    "feature_count": "约400个原始特征"
+  },
+  "feature_strategies": [
+    {
+      "name": "内存优化",
+      "logic": "遍历数值列，根据最小/最大值自动降级数据类型（int8/16/32/64, float32/64）",
+      "why_it_works": "减少内存占用，提升数据加载和训练速度，避免内存溢出",
+      "importance": "high",
+      "code_snippet": "def reduce_mem_usage(df, verbose=True): numerics = ['int16','int32','int64','float16','float32','float64']; ... 对每列判断范围并转换类型"
+    }
+  ],
+  "cv_strategy": {
+    "method": "StratifiedKFold（分层K折交叉验证）",
+    "split_logic": "保持每折中正负样本比例与整体一致",
+    "leakage_prevention": "未提及具体防穿越措施，但使用StratifiedKFold可防止类别分布偏移",
+    "n_folds": 5
+  },
+  "lgb_params": {
+    "final_params": {},
+    "tuning_order": [],
+    "most_sensitive_params": []
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "快速AUC计算",
+      "description": "使用numba jit加速AUC计算，替代sklearn的慢速实现",
+      "gain": "显著提升验证循环速度",
+      "essence": "利用排序和累积计数，避免二次复杂度"
+    },
+    {
+      "trick": "内存优化函数",
+      "description": "根据数据范围自动转换数据类型，减少内存占用",
+      "gain": "通常减少50%以上内存，使大数据集在有限内存中运行",
+      "essence": "利用numpy类型精度与范围匹配"
+    },
+    {
+      "trick": "自定义评估函数eval_auc",
+      "description": "为LightGBM提供基于fast_auc的自定义评估函数",
+      "gain": "训练过程中直接监控AUC，更贴近比赛指标",
+      "essence": "将fast_auc封装为lgb可调用形式"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "数据泄露风险：多表合并时可能引入未来信息",
+      "why": "Transaction和Identity表有时间顺序，若未按时间切分可能造成数据泄露",
+      "how_to_avoid": "使用TimeSeriesSplit或基于TransactionDT进行时间序列划分"
+    }
+  ],
+  "applicable_when": [
+    "具有大量数值特征且内存受限的场景",
+    "二分类且需要快速AUC评估的场景"
+  ],
+  "not_applicable_when": [
+    "特征数量少且内存充足时，内存优化收益不大",
+    "需要复杂特征工程或多模态数据的场景（本Notebook未涉及）"
+  ]
+}

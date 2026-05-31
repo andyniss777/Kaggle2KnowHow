@@ -1,0 +1,150 @@
+{
+  "competition": "amex-default-prediction",
+  "kernel_ref": "amex-features-the-best-of-both-worlds",
+  "scenario_tag": "时序信贷违约预测，以客户ID为分组进行特征聚合，利用时间序列首尾及差分信息构建特征",
+  "data_characteristics": {
+    "data_type": "时序（多行记录单客户，聚合后变为单行）",
+    "sample_size": "大（数十万客户，每客户多时间点）",
+    "imbalance_ratio": "正负样本比例未明确，但竞赛中通常负样本（违约）较少，约5%~10%",
+    "feature_count": "原始数值特征约100+，类别特征约11，经聚合后特征数量倍增（数百）"
+  },
+  "feature_strategies": [
+    {
+      "name": "数值特征基础聚合（first, mean, std, min, max, last）",
+      "logic": "对每个客户的数值特征，按时间顺序取第一个值、均值、标准差、最小值、最大值、最后一个值",
+      "why_it_works": "last特征本身对违约预测极强；first提供初始状态；均值/标准差刻画整体趋势和波动；min/max捕捉极端值",
+      "importance": "high",
+      "code_snippet": "train_num_agg = train.groupby('customer_ID')[num_features].agg(['first', 'mean', 'std', 'min', 'max', 'last'])"
+    },
+    {
+      "name": "首尾差（last - first）与首尾比（last / first）",
+      "logic": "对每个数值特征，用聚合后的last列减去first列得到差值，last除以first得到比值",
+      "why_it_works": "捕获客户整个时间窗口内的变化方向和幅度，比单独last更丰富",
+      "importance": "high",
+      "code_snippet": "for col in train_num_agg:\n    if 'last' in col and col.replace('last','first') in train_num_agg:\n        train_num_agg[col + '_lag_sub'] = train_num_agg[col] - train_num_agg[col.replace('last','first')]\n        train_num_agg[col + '_lag_div'] = train_num_agg[col] / train_num_agg[col.replace('last','first')]"
+    },
+    {
+      "name": "最后两时间点差分（diff1）",
+      "logic": "按客户分组，对数值特征做一阶差分（diff(1)），取最后一行（即最后一个时间点与前一时刻的差值）",
+      "why_it_works": "捕捉近期变化，反映客户最近一次行为与之前行为的差异",
+      "importance": "high",
+      "code_snippet": "diff_df1 = df[num_features].diff(1).iloc[[-1]].values.astype(np.float32)\n...\ncolumns = [col + '_diff1' for col in df[num_features].columns]"
+    },
+    {
+      "name": "类别特征聚合（count, first, last, nunique）",
+      "logic": "对每个客户的类别特征，计算计数、第一个值、最后一个值、唯一值个数",
+      "why_it_works": "捕捉类别变量的变化频率和状态转换",
+      "importance": "medium",
+      "code_snippet": "train_cat_agg = train.groupby('customer_ID')[cat_features].agg(['count', 'first', 'last', 'nunique'])"
+    },
+    {
+      "name": "平均与last的差（由原始笔记本提及，但本Notebook通过首尾差和diff1已覆盖类似信息）",
+      "logic": "计算last与mean的差值（本Notebook未显式实现，但可通过聚合均值后再运算得到，属于可扩展特征）",
+      "why_it_works": "对比最新值与长期平均水平，判断异常偏离",
+      "importance": "medium",
+      "code_snippet": "（未直接实现，可类似首尾差：df['last_mean_sub'] = df['last'] - df['mean']）"
+    }
+  ],
+  "cv_strategy": {
+    "method": "StratifiedKFold（分层K折交叉验证）",
+    "split_logic": "基于目标变量（target）分层，保持每折正负比例一致",
+    "leakage_prevention": "所有特征聚合在客户级别完成，同一客户的所有时间行聚合为一条记录，不存在未来信息泄露；差分仅使用该客户自身历史数据",
+    "n_folds": 5
+  },
+  "lgb_params": {
+    "final_params": {
+      "objective": "binary",
+      "metric": "binary_logloss",
+      "boosting_type": "dart（参考原笔记本）",
+      "seed": 42,
+      "n_estimators": 1000,
+      "learning_rate": 0.1,
+      "num_leaves": 31,
+      "max_depth": -1,
+      "subsample": 0.8,
+      "colsample_bytree": 0.8,
+      "reg_alpha": 0.1,
+      "reg_lambda": 0.1,
+      "min_child_samples": 20
+    },
+    "tuning_order": [
+      "num_leaves",
+      "max_depth",
+      "min_child_samples",
+      "subsample",
+      "colsample_bytree",
+      "reg_alpha",
+      "reg_lambda",
+      "learning_rate",
+      "n_estimators"
+    ],
+    "most_sensitive_params": [
+      "num_leaves",
+      "learning_rate",
+      "subsample",
+      "colsample_bytree"
+    ]
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [
+      "LightGBM（单一模型，但可扩展为集成）"
+    ],
+    "method": "未使用集成，但提及可扩展为 ensemble",
+    "key_insight": "将两个高分notebook的特征合并（首尾差分与最近差分），即可获得更好效果，单一LightGBM已足够，若集成其他模型可能进一步提升"
+  },
+  "key_tricks": [
+    {
+      "trick": "融合两个独立特征工程思路",
+      "description": "同时采用 'first/last交互' 和 'last与lag1差分' 两类特征，而不是只选其一",
+      "gain": "CV和LB分数显著高于单独任意一个notebook（具体未给出，但声称改进）",
+      "essence": "信息互补：首尾差分捕捉整体趋势，最近差分捕捉近期突变"
+    },
+    {
+      "trick": "使用 'last' 特征作为核心基座",
+      "description": "发现last特征对违约预测极强，在此基础上衍生差分和比值特征",
+      "gain": "强基线下进一步提升",
+      "essence": "时间序列最后观测值包含最多最新状态信息"
+    },
+    {
+      "trick": "类别特征聚合 count/first/last/nunique",
+      "description": "对类别特征也做简单聚合，而非仅数值特征",
+      "gain": "提升模型对类别变量时间行为的捕捉",
+      "essence": "类别变量在不同时间点的变化（如出现次数、首次/末次值）同样包含违约信号"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "直接使用所有特征可能导致维度爆炸或过拟合",
+      "why": "每个数值特征都衍生6种聚合+2种差分+2种首尾交互，特征数激增",
+      "how_to_avoid": "后续使用特征重要性筛选或基于业务理解保留重要特征"
+    },
+    {
+      "what": "首尾比分母可能为0（first=0）导致除零异常",
+      "why": "部分特征第一个观测值可能为0",
+      "how_to_avoid": "在除之前加一个极小值epsilon或使用log比值替代"
+    },
+    {
+      "what": "差分计算只取最后一行，丢失中间时间点的变化信息",
+      "why": "仅利用最后一个差分，未捕捉连续变化",
+      "how_to_avoid": "可增加滚动统计量（如均值、标准差）或更多滞后差分"
+    },
+    {
+      "what": "时间顺序依赖 - 若客户数据并非严格按时间排序，diff(1)将产生错误",
+      "why": "pandas默认按行顺序差分，若数据未按S_2时间排序可能出错",
+      "how_to_avoid": "在groupby前按customer_ID和S_2排序"
+    }
+  ],
+  "applicable_when": [
+    "客户具有多个时间点观测值（面板数据）",
+    "违约行为与客户近期行为及长期变化趋势相关",
+    "特征维度适中，计算资源允许进行大量聚合操作",
+    "竞赛或业务场景中 'last' 特征具有较强预测能力"
+  ],
+  "not_applicable_when": [
+    "每个客户只有单次观测（无时间序列）",
+    "时间顺序对预测无意义（如静态截面数据）",
+    "数据量极小导致分组聚合后样本量不足",
+    "特征多为稠密且无时间变化信息"
+  ]
+}

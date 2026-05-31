@@ -1,0 +1,57 @@
+task:
+  task_id: ""
+  agent_type: hybrid
+  current_stage: report
+  stage_goal: 汇总差异、归因、风险、融合建议和验证结果，生成最终评审报告
+  success_criteria:
+    - 报告完整覆盖 diff、attribution、risk、fusion、validation
+    - 已明确最终建议与待确认点
+    - 报告可作为后续 review 和知识沉淀依据
+  auto_yes: false
+
+scenario_routing:
+  constraints:
+    - 报告必须忠实反映前序阶段结论，不得新增未验证结论
+    - 报告应清晰区分已验证结论与待确认事项
+
+config_snapshot:
+  profile: hybrid
+  workflow_options:
+    allow_rerun: true
+    allow_edit_then_rerun: true
+
+rag_context:
+  retrieval_goal: 为最终评审报告组织提供总结视角和经验沉淀参考
+  categories: [scenario, kaggle]
+  top_knowledge:
+    - title: ""
+      source: ""
+      key_takeaway: ""
+      relevance_to_current_stage: 报告总结参考
+  caveats:
+    - 报告不是重新分析，应以已有阶段结果为准
+    - 应明确指出哪些建议已验证、哪些仍待验证
+  ignored_conflicts: []
+
+last_step_result:
+  status: not_run
+  artifacts: []
+  metrics:
+    scenario_auc: null
+    kaggle_auc: null
+    validation_gap: null
+  key_findings: []
+  issues: []
+
+conversation_summary:
+  pending_questions:
+    - 当前是否可以直接作为最终评审结论输出
+
+knowledge_candidate:
+  should_consider: true
+  candidate_reason: 最终评审结论、融合验收标准和失败/成功模式具备复用价值时应考虑沉淀
+  candidate_scope: hybrid
+
+instruction_for_this_turn:
+  focus: 只组织最终评审报告，不重复展开新的方案探索
+  if_next_step_needed: 报告输出后如需进一步修改或沉淀，必须先请求用户确认

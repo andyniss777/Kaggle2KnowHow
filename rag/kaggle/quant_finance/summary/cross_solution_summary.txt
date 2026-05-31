@@ -1,0 +1,51 @@
+共梳理 9 个量化交易/理财相关 Kaggle 比赛，按问题形态可以压缩为 6 类建模任务：
+
+1. 逐交易机会决策
+- 比赛：Jane Street Market Prediction 2020
+- 目标：是否执行交易
+- 指标：utility score
+- 共性：低信噪比、样本权重重要、阈值与后处理比裸预测更关键
+
+2. 实时加权回归
+- 比赛：Jane Street Real-Time Market Data Forecasting 2024
+- 目标：预测 responder_6
+- 指标：weighted zero-mean R2
+- 共性：样本权重、非平稳、线上 API 推理时延约束
+
+3. 新闻+市场多模态预测
+- 比赛：Two Sigma: Using News to Predict Stock Movements 2018
+- 目标：预测 signed confidence，映射未来 10 日超额收益
+- 指标：组合收益均值/波动
+- 共性：文本与行情对齐、事件窗口、跨资产新闻扩散
+
+4. 横截面收益排序
+- 比赛：Ubiquant 2022, JPX 2022
+- 目标：在每个时间切片内对资产排序
+- 指标：Pearson / Sharpe
+- 共性：截面标准化、rank 更重要、组合层评价优于逐点误差
+
+5. 微观结构回归
+- 比赛：Optiver Realized Volatility 2021, Optiver Trading at the Close 2023
+- 目标：预测波动率或收盘前价格变化
+- 指标：RMSPE / MAE
+- 共性：订单簿与成交明细聚合、窗口特征、内存与算力是建模约束的一部分
+
+6. 多资产联动与市场时机
+- 比赛：G-Research Crypto 2021, Hull Tactical 2025
+- 目标：预测多资产短期收益或市场仓位
+- 指标：weighted Pearson / Sharpe 变体
+- 共性：regime shift 强、风险约束内生于目标函数、后处理决定最终策略质量
+
+跨比赛共性结论：
+- 第一，几乎全部是 code competition + future data forecasting，离线 CV 做得再漂亮，只要不贴近线上 API 和未来数据流程，就会显著失真。
+- 第二，金融比赛的核心对象常常不是逐点误差最小化，而是组合收益、排序质量、风险调整后收益最大化。
+- 第三，标签噪声极高、分布漂移严重、权重体系复杂，因此特征稳健性、切分方式、后处理策略通常比模型换代更重要。
+- 第四，很多比赛里最有价值的方法论并不是“更复杂模型”，而是：更贴近撮合/交易机制的标签定义、更严格的时序验证、更保守的特征筛选、更明确的仓位/排序后处理。
+
+建议把这个领域拆成 6 个可复用建模场景：
+- 场景 1：高频逐样本 action/response 预测
+- 场景 2：横截面 rank / correlation 预测
+- 场景 3：订单簿和 auction 微观结构预测
+- 场景 4：新闻事件驱动 alpha 挖掘
+- 场景 5：多资产联合时序预测
+- 场景 6：市场时机与仓位分配

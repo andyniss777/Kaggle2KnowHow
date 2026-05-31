@@ -1,0 +1,71 @@
+{
+  "competition": "porto-seguro-safe-driver-prediction",
+  "kernel_ref": "data-preparation-exploration",
+  "scenario_tag": "保险索赔预测的二元分类问题，正样本严重不平衡（占比3.645%），特征包括二进制、类别、连续/序数变量，缺失值统一用-1表示",
+  "data_characteristics": {
+    "data_type": "单表",
+    "sample_size": "大（训练集595212行）",
+    "imbalance_ratio": "正样本占比3.645%，负样本占比96.355%，严重不平衡",
+    "feature_count": "59个变量（含ID和target，输入变量57个）"
+  },
+  "feature_strategies": [],
+  "cv_strategy": {
+    "method": "not specified in notebook",
+    "split_logic": "not specified",
+    "leakage_prevention": "not specified",
+    "n_folds": null
+  },
+  "lgb_params": {
+    "final_params": {},
+    "tuning_order": [],
+    "most_sensitive_params": []
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "欠采样处理不平衡",
+      "description": "将正样本目标比例从3.645%提升至10%，通过计算欠采样率，随机选择target=0的部分样本，使训练集正样本比例达到期望值。",
+      "gain": "缓解类别不平衡对模型偏向的影响",
+      "essence": "通过人工调整样本分布，迫使模型更关注少数类"
+    },
+    {
+      "trick": "元数据管理",
+      "description": "创建DataFrame存储每个变量的角色（input/target/id）、水平（binary/nominal/interval/ordinal）、是否保留、数据类型，方便后续筛选和操作。",
+      "gain": "系统化管理变量，降低代码冗余，提升可复用性",
+      "essence": "将变量元信息结构化，便于按需选择变量子集"
+    },
+    {
+      "trick": "特征分组探索",
+      "description": "利用特征名称中的前缀（ind, reg, car, calc）进行分组分析，分别观察各组缺失值、分布、范围等特征。",
+      "gain": "发现同组特征间的共性和差异，指导后续特征工程",
+      "essence": "依据领域语义分组，辅助数据理解和异常检测"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "缺失值未显式处理",
+      "why": "原始数据中缺失值用-1表示，但直接作为数值可能会干扰模型（如线性模型视-1为有效值）",
+      "how_to_avoid": "根据模型需要，可考虑将-1作为单独类别处理，或进行插补、删除等操作"
+    },
+    {
+      "what": "欠采样可能丢弃大量信息",
+      "why": "欠采样丢弃多数类样本，可能损失重要模式，尤其当数据量不大时",
+      "how_to_avoid": "结合交叉验证评估，或尝试过采样、SMOTE、代价敏感学习等方法"
+    }
+  ],
+  "applicable_when": [
+    "数据集类别严重不平衡，且样本量足够大，可以承受欠采样带来的信息损失",
+    "特征中存在缺失值但已用特殊数值（如-1）标记，需注意模型对数值的解释",
+    "变量具有明显分组逻辑（如前缀相同），需要按组进行探索和预处理"
+  ],
+  "not_applicable_when": [
+    "数据集较小时，欠采样会导致训练样本过少",
+    "缺失值原始标记方式不符合业务逻辑，或数值-1与其他变量含义冲突",
+    "特征无明确分组，元数据管理带来的收益较小"
+  ]
+}

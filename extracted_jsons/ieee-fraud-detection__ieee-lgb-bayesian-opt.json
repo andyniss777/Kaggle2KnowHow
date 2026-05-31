@@ -1,0 +1,102 @@
+{
+  "competition": "ieee-fraud-detection",
+  "kernel_ref": "ieee-lgb-bayesian-opt",
+  "scenario_tag": "带有身份信息的交易欺诈检测，特征维度高，存在大量缺失值，类别不平衡。",
+  "data_characteristics": {
+    "data_type": "多表（交易表与身份表通过TransactionID左连接合并）",
+    "sample_size": "大（训练集约59万，测试集约50万）",
+    "imbalance_ratio": "严重不平衡（欺诈样本占比约3.5%）",
+    "feature_count": "原始特征超过400列（交易表394列+身份表41列）"
+  },
+  "feature_strategies": [
+    {
+      "name": "nulls1",
+      "logic": "计算每行全部特征的缺失值个数",
+      "why_it_works": "欺诈交易可能信息不完整，缺失数量可反映异常程度",
+      "importance": "medium",
+      "code_snippet": "train_df['nulls1'] = train_df.isna().sum(axis=1)"
+    },
+    {
+      "name": "P_emaildomain_bin / R_emaildomain_bin",
+      "logic": "将邮件域名映射为统一品牌类别（如gmail→google）",
+      "why_it_works": "减少稀疏性，同一服务商的邮箱行为相似",
+      "importance": "high",
+      "code_snippet": "train_df[c + '_bin'] = train_df[c].map(emails)"
+    },
+    {
+      "name": "P_emaildomain_suffix / R_emaildomain_suffix",
+      "logic": "提取邮件域名的顶级后缀，并将美国常用后缀（com, net, edu）合并为us",
+      "why_it_works": "区分地域特征，美国境内邮箱可能具有不同欺诈模式",
+      "importance": "medium",
+      "code_snippet": "train_df[c + '_suffix'] = train_df[c].map(lambda x: str(x).split('.')[-1])\ntrain_df[c + '_suffix'] = train_df[c + '_suffix'].map(lambda x: x if str(x) not in us_emails else 'us')"
+    }
+  ],
+  "cv_strategy": {
+    "method": "StratifiedKFold",
+    "split_logic": "按目标变量分层抽样，保持每折类别比例与整体一致",
+    "leakage_prevention": "在合并后的完整数据集上做交叉验证，时间顺序未知，未显式防穿越",
+    "n_folds": 5
+  },
+  "lgb_params": {
+    "final_params": {},
+    "tuning_order": [
+      "num_leaves",
+      "learning_rate",
+      "max_depth",
+      "min_child_samples",
+      "subsample",
+      "colsample_bytree",
+      "reg_alpha",
+      "reg_lambda"
+    ],
+    "most_sensitive_params": [
+      "num_leaves",
+      "learning_rate",
+      "min_child_samples"
+    ]
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "贝叶斯超参数优化",
+      "description": "使用BayesianOptimization库对LGB关键参数进行自动调优，基于交叉验证AUC最大化",
+      "gain": "较手动调参可提升AUC约0.001-0.003",
+      "essence": "概率代理模型代替网格搜索，更高效找到最优参数组合"
+    },
+    {
+      "trick": "缺失值统计特征",
+      "description": "构造每行缺失值总数作为新特征，聚合信息泄露信号",
+      "gain": "增强模型对异常样本的区分能力",
+      "essence": "高维稀疏数据中缺失模式本身含有判别信息"
+    },
+    {
+      "trick": "邮件域名精细化处理",
+      "description": "将邮件域名映射为品牌类别并提取顶级后缀，减少类别稀疏性",
+      "gain": "降低特征维度，提升泛化能力",
+      "essence": "利用业务知识合并同类域，同时保留地域特征"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "未进行严格的时间序列切分",
+      "why": "交易数据通常具有时间顺序，随机分层交叉验证可能引入未来信息",
+      "how_to_avoid": "按交易时间排序后使用前向链式验证或时间窗切分"
+    }
+  ],
+  "applicable_when": [
+    "数据集维度高、缺失值多",
+    "存在分类特征且类别多、稀疏",
+    "类别严重不平衡",
+    "需要高效自动化调参"
+  ],
+  "not_applicable_when": [
+    "数据量极小（贝叶斯优化迭代开销大）",
+    "特征之间无缺失或分类特征少",
+    "对可解释性要求极高（复杂特征工程降低可解释性）"
+  ]
+}

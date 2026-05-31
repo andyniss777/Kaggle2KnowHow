@@ -1,0 +1,128 @@
+{
+  "competition": "new_kaggle",
+  "kernel_ref": "probability-of-default",
+  "scenario_tag": "个人信贷违约二分类（Probability of Default）",
+  "data_characteristics": {
+    "data_type": "单表",
+    "sample_size": "中",
+    "imbalance_ratio": "严重不平衡（违约样本比例约1.21%）",
+    "feature_count": "原始特征数量未明确，约10-20个",
+    "target_type": "分类"
+  },
+  "feature_strategies": [
+    {
+      "name": "列名统一",
+      "logic": "将所有列名中的空格替换为下划线并转换为小写",
+      "why_it_works": "标准化列名便于后续处理，避免空格引起的语法错误",
+      "importance": "low",
+      "code_snippet": "df.columns = ['_'.join(col.split(' ')).lower() for col in df.columns]"
+    },
+    {
+      "name": "职业年限映射",
+      "logic": "将字符串形式的工作年限（如'10+ years'）映射为整数，缺失值先填充'-1'再映射为-1",
+      "why_it_works": "将无序类别转换为有序数值，保留年限的递增关系，提升模型对特征的利用",
+      "importance": "high",
+      "code_snippet": "years_dict = {'-1': -1, '10+ years': 10, '8 years': 8, ...}; df['years_in_current_job'] = df['years_in_current_job'].fillna('-1').map(years_dict)"
+    },
+    {
+      "name": "数值特征处理",
+      "logic": "对数值型特征：缺失值填充常数0，然后进行标准化（StandardScaler）",
+      "why_it_works": "填充0避免缺失值影响；标准化使特征均值为0、方差为1，适用于使用距离或梯度的模型",
+      "importance": "medium",
+      "code_snippet": "numeric_transformer = Pipeline(steps=[('imputer', SimpleImputer(strategy='constant', fill_value=0)), ('scaler', StandardScaler())])"
+    },
+    {
+      "name": "类别特征处理",
+      "logic": "对类别型特征：缺失值填充字符串'missing'，然后进行独热编码（忽略未知类别）",
+      "why_it_works": "处理缺失类别；独热编码将类别化为数值，适用于线性模型和树模型",
+      "importance": "medium",
+      "code_snippet": "categorical_transformer = Pipeline(steps=[('imputer', SimpleImputer(strategy='constant', fill_value='missing')), ('one_hot', OneHotEncoder(handle_unknown='ignore'))])"
+    }
+  ],
+  "cv_strategy": {
+    "method": "StratifiedKFold分层K折交叉验证 + 固定训练测试集划分",
+    "split_logic": "先对整个数据按stratify切分40%为测试集（random_state=1），再在训练集上做4折StratifiedKFold（random_state=1）",
+    "leakage_prevention": "预处理步骤（填充、标准化、独热编码）封装在Pipeline中，确保每折仅在训练折上fit，验证折上transform",
+    "n_folds": 4
+  },
+  "lgb_params": {
+    "final_params": {},
+    "tuning_order": [],
+    "most_sensitive_params": []
+  },
+  "xgb_params": {
+    "final_params": {},
+    "tuning_order": [],
+    "most_sensitive_params": []
+  },
+  "ensemble": {
+    "models": [
+      "GaussianNB",
+      "XGBClassifier",
+      "LGBMClassifier",
+      "DecisionTreeClassifier",
+      "RandomForestClassifier",
+      "ExtraTreesClassifier",
+      "SVC(probability=True)",
+      "LogisticRegression",
+      "KNeighborsClassifier"
+    ],
+    "method": "两种集成方式：1）StackingClassifier（基模型为GaussianNB、XGB、LGBM、DecisionTree，元模型为KNeighbors）；2）多模型概率平均+阈值优化",
+    "key_insight": "使用多个不同基模型的平均概率可降低方差，通过阈值搜索优化F1分数，适应不平衡数据"
+  },
+  "key_tricks": [
+    {
+      "trick": "工作年限映射为有序数值",
+      "description": "将原本为字符串形式的'1 year'、'10+ years'等通过字典映射为整型，并处理缺失值为-1",
+      "gain": "将无序类别转为有序变量，提升树模型和线性模型对年限顺序的捕捉能力",
+      "essence": "特征有序化"
+    },
+    {
+      "trick": "缺失值保守填充",
+      "description": "数值特征填充0，类别特征填充'missing'，避免信息丢失",
+      "gain": "简单有效，防止模型因缺失而报错，且0和'missing'可作为信息量较少的状态",
+      "essence": "缺失值处理策略"
+    },
+    {
+      "trick": "多模型交叉验证比较",
+      "description": "对Dummy至LGBM等12种模型进行4折交叉验证，以F1为评分，快速筛选表现较好的模型",
+      "gain": "快速识别最优模型族，为集成提供基础",
+      "essence": "模型选择框架"
+    },
+    {
+      "trick": "概率平均+阈值优化",
+      "description": "对多个模型预测概率取平均，然后遍历0~1阈值，选择使F1最大的阈值",
+      "gain": "集成多个模型降低波动，并动态调整阈值以最大化F1，适应类别不平衡",
+      "essence": "集成学习+后处理阈值调优"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "预处理参数可能泄露到验证集",
+      "why": "在Stacking和阈值优化函数中，先对整个训练集调用preprocessor.fit_transform，再在训练集上拟合各模型，而标准化所用的均值和标准差来自整个训练集，未在每折内重新估计",
+      "how_to_avoid": "将预处理完全放入交叉验证循环内部，使用Pipeline或自定义交叉验证器确保每折单独fit预处理"
+    },
+    {
+      "what": "未对类别特征进行频率编码或目标编码",
+      "why": "独热编码在高基数类别特征下可能导致维度灾难，且丢失类别频率信息",
+      "how_to_avoid": "对于高基数类别，可尝试目标编码、频率编码或Embedding"
+    },
+    {
+      "what": "Stacking的基模型与元模型选择随机",
+      "why": "仅凭直觉选择了GaussianNB、XGB等，未验证基模型多样性或元模型最佳组合",
+      "how_to_avoid": "使用交叉验证评估不同基模型组合，或采用自动化集成工具（如AutoGluon）"
+    }
+  ],
+  "applicable_when": [
+    "个人信贷违约二分类问题",
+    "数据集存在类别不平衡（违约比例<5%）",
+    "特征包含有序类别和数值型特征",
+    "需要快速比较多种机器学习模型并选取最优集成方案"
+  ],
+  "not_applicable_when": [
+    "目标为连续回归（如预测违约损失金额）",
+    "多分类问题（如信用等级评定）",
+    "高维稀疏特征场景（如文本NLP）",
+    "对模型可解释性要求极高（堆叠多层模型解释困难）"
+  ]
+}

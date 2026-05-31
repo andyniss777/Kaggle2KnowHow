@@ -1,0 +1,66 @@
+{
+  "competition": "new_kaggle",
+  "kernel_ref": "loan-approval-prediction",
+  "scenario_tag": "个人信贷违约二分类",
+  "data_characteristics": {
+    "data_type": "单表",
+    "sample_size": "中",
+    "imbalance_ratio": "未知",
+    "feature_count": "12个原始特征（含id，去除后11个预测特征）",
+    "target_type": "分类"
+  },
+  "feature_strategies": [],
+  "cv_strategy": {
+    "method": "StratifiedKFold / RepeatedStratifiedKFold（推断）",
+    "split_logic": "基于目标变量分层采样",
+    "leakage_prevention": "仅对训练集进行预处理，测试集独立转换；特征工程在交叉验证内部？未明确",
+    "n_folds": 10
+  },
+  "lgb_params": {
+    "final_params": {},
+    "tuning_order": [],
+    "most_sensitive_params": []
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "内存优化（reduce_mem）",
+      "description": "遍历数值列，根据数据范围向下转换数据类型（如float64->float32，int64->int32等）",
+      "gain": "减少内存占用，加速训练",
+      "essence": "数据压缩"
+    },
+    {
+      "trick": "融合原始数据集去除重复",
+      "description": "将竞赛提供的train与原始credit_risk_dataset合并后去重，增加训练样本",
+      "gain": "扩充样本量，提升模型泛化能力",
+      "essence": "数据增强"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "内存溢出风险",
+      "why": "默认float64/int64占用大量内存，大数据量时容易OOM",
+      "how_to_avoid": "采用reduce_mem主动降级数据类型"
+    },
+    {
+      "what": "重复数据影响",
+      "why": "合并原始数据后可能引入重复记录，导致过拟合或偏差",
+      "how_to_avoid": "合并时drop_duplicates去重"
+    }
+  ],
+  "applicable_when": [
+    "表格二分类任务，特征包含数值与类别",
+    "样本量中等，需平衡内存与速度",
+    "存在额外外部相似数据集可融合"
+  ],
+  "not_applicable_when": [
+    "特征极度稀疏或高维",
+    "实时推理场景需要极低延迟",
+    "数据量极大且内存充足时降级操作收益不明显"
+  ]
+}

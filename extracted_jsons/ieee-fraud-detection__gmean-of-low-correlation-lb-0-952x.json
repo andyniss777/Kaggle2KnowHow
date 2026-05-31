@@ -1,0 +1,70 @@
+{
+  "competition": "ieee-fraud-detection",
+  "kernel_ref": "gmean-of-low-correlation-lb-0-952x",
+  "scenario_tag": "多模型集成，利用低相关性模型进行几何平均提升泛化",
+  "data_characteristics": {
+    "data_type": "单表（仅使用其他模型输出概率）",
+    "sample_size": "中（Kaggle比赛典型规模）",
+    "imbalance_ratio": "严重不平衡（欺诈样本约3.5%）",
+    "feature_count": "原始特征多（交易+身份特征共数百个），但本Notebook仅使用其他模型输出"
+  },
+  "feature_strategies": [],
+  "cv_strategy": {
+    "method": "无（直接使用他人模型输出）",
+    "split_logic": "无",
+    "leakage_prevention": "无",
+    "n_folds": 0
+  },
+  "lgb_params": {},
+  "xgb_params": {},
+  "ensemble": {
+    "models": [
+      "多个LGBM模型输出（来自Kaggle kernel lgmodels）"
+    ],
+    "method": "混合集成：1)低平均相关性的6个模型几何平均(GMEAN1)；2)基于逆相关性加权的几何平均(GMEAN2)；3)按分数加权的top模型加权平均(top_mean)；最后将三者以0.3:0.2:0.5权重组合",
+    "key_insight": "几何平均对异常值更鲁棒，低相关性模型提供互补信息，加权组合进一步稳定集成"
+  },
+  "key_tricks": [
+    {
+      "trick": "低平均相关性选择",
+      "description": "计算所有模型输出之间的相关系数矩阵，对每个模型求平均相关系数，选择平均相关系数最低的6个模型进行几何平均集成",
+      "gain": "降低冗余，提升集成多样性，LB 0.952x",
+      "essence": "通过相关性筛选互补模型，减少过拟合"
+    },
+    {
+      "trick": "加权几何平均（基于逆相关性）",
+      "description": "从相关系数矩阵中选取低于0.92且低于0.97的对，按逆序（相关性从低到高）赋予递减权重，对每对的概率取几何平均后加权求和",
+      "gain": "更精细地利用低相关性模型对，加权平均",
+      "essence": "相关性越低贡献越大，类似多样性度量的加权"
+    },
+    {
+      "trick": "分数加权的top模型平均",
+      "description": "选取前5个最高得分的模型输出，按各自得分加权平均（算术平均）",
+      "gain": "保留高质量单模型信息",
+      "essence": "利用单模型性能权重，提高集成质量"
+    },
+    {
+      "trick": "几何平均混合",
+      "description": "将三个集成结果（GMEAN1，GMEAN2，top_mean）以0.3、0.2、0.5的权重进行几何平均（取对数加权后指数还原）",
+      "gain": "最终LB达到0.952x",
+      "essence": "在多种集成策略间平衡，获得更稳定更优的最终预测"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "无（该Notebook仅做后处理集成）",
+      "why": "无",
+      "how_to_avoid": "无"
+    }
+  ],
+  "applicable_when": [
+    "已有多个异构或同质模型输出，且模型间相关性不高",
+    "需要进一步提升集成鲁棒性，降低过拟合风险",
+    "单模型性能接近，但相关性差异大时效果明显"
+  ],
+  "not_applicable_when": [
+    "模型数量太少（<5）时相关性筛选意义有限",
+    "所有模型输出高度相关（>0.95）时几何平均提升不大",
+    "没有现成的模型输出文件，需自行训练模型时"
+  ]
+}

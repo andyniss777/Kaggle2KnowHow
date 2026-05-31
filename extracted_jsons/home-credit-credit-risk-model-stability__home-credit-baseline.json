@@ -1,0 +1,107 @@
+{
+  "competition": "home-credit-credit-risk-model-stability",
+  "kernel_ref": "home-credit-baseline",
+  "scenario_tag": "基于多表聚合特征和LightGBM的信用风险模型稳定性基线",
+  "data_characteristics": {
+    "data_type": "多表（主表+静态表+深度1/2子表）",
+    "sample_size": "大（Kaggle比赛，数十万至百万级）",
+    "imbalance_ratio": "信用风险场景常见不平衡，正负样本比例未明确但通常<10%正样本",
+    "feature_count": "原始特征数量较多，经过列筛选（缺失率>95%删除、唯一值1或>200的字符串删除）后仍大量"
+  },
+  "feature_strategies": [
+    {
+      "name": "多表深度聚合特征",
+      "logic": "对depth_1、depth_2的子表按case_id分组，对数值型(末尾P/A)、日期型(末尾D)、字符串型(末尾M)、其他型(末尾T/L)和分组计数列(含num_group)取最大值聚合，生成max_前缀特征，然后左连接到主表",
+      "why_it_works": "汇总每个case在各子表中的最新或最大记录，简化多对一关系，保留关键金融行为信息",
+      "importance": "high",
+      "code_snippet": "class Aggregator: ... def get_exprs(df): return Aggregator.num_expr(df) + Aggregator.date_expr(df) + Aggregator.str_expr(df) + Aggregator.other_expr(df) + Aggregator.count_expr(df)"
+    },
+    {
+      "name": "日期相对化",
+      "logic": "将所有日期列(末尾D)减去date_decision，转换为距离决策日的天数，并转为Float32",
+      "why_it_works": "绝对日期无意义，相对天数反映时间间隔，模型更容易捕捉时效性影响",
+      "importance": "high",
+      "code_snippet": "df = df.with_columns(pl.col(col) - pl.col('date_decision')); df = df.with_columns(pl.col(col).dt.total_days()); df = df.with_columns(pl.col(col).cast(pl.Float32))"
+    },
+    {
+      "name": "时间衍生特征",
+      "logic": "从date_decision中提取month_decision和weekday_decision",
+      "why_it_works": "捕捉申请时间的季节性和周内模式，可能影响违约率",
+      "importance": "medium",
+      "code_snippet": "df_base.with_columns(month_decision = pl.col('date_decision').dt.month(), weekday_decision = pl.col('date_decision').dt.weekday())"
+    },
+    {
+      "name": "缺失率与唯一值过滤",
+      "logic": "删除缺失率>95%的列；对字符串列，若唯一值数量为1或>200则删除",
+      "why_it_works": "移除信息量极低或噪声特征，降低维度，防止过拟合",
+      "importance": "medium",
+      "code_snippet": "if isnull > 0.95: df = df.drop(col); if (freq == 1) | (freq > 200): df = df.drop(col)"
+    },
+    {
+      "name": "类型自动转换",
+      "logic": "按列名后缀设置数据类型：P/A→Float64，M→String，D→Date，case_id/WEEK_NUM等→Int32",
+      "why_it_works": "确保数据读取正确类型，避免隐式转换错误，提升计算效率",
+      "importance": "low",
+      "code_snippet": "if col[-1] in ('P','A'): df = df.with_columns(pl.col(col).cast(pl.Float64)) ..."
+    }
+  ],
+  "cv_strategy": {
+    "method": "StratifiedGroupKFold（声明但未在后续训练代码中体现，可能是框架预设）",
+    "split_logic": "基于case_id分组，并保持目标分层抽样",
+    "leakage_prevention": "按case_id分组防止同一case跨折泄露",
+    "n_folds": 5
+  },
+  "lgb_params": {
+    "final_params": {},
+    "tuning_order": [],
+    "most_sensitive_params": []
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [],
+    "method": "VotingModel（预拟合模型投票平均）",
+    "key_insight": "将多个已训练模型的预测概率取平均作为最终预测，简单有效，无需重新训练"
+  },
+  "key_tricks": [
+    {
+      "trick": "基于列名后缀的自动化类型推断与聚合",
+      "description": "利用Home Credit数据列名后缀（P/A/D/M等）规则自动分类型聚合，无需手动逐个特征处理",
+      "gain": "显著减少特征工程代码量，保证可复现性",
+      "essence": "元数据驱动：利用命名约定封装领域知识"
+    },
+    {
+      "trick": "深度聚合时只取最大值",
+      "description": "对子表按case_id分组后，所有数值/日期/字符串列均取最大值(max)聚合，而非sum/mean等",
+      "gain": "简单且常用，避免复杂聚合带来的过拟合，适合基线",
+      "essence": "保留每个case在子表中的“最大”记录，类似于取最新或最极端值"
+    },
+    {
+      "trick": "日期相对化后转为Float32",
+      "description": "将日期差值转为天数并精度降为Float32，节省内存且模型对数值范围不敏感",
+      "gain": "降低内存占用约50%，同时保持信息",
+      "essence": "精度折衷：信用风险数据量级大，Float32足够"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "字符串列唯一值>200直接删除可能丢失有用高基特征",
+      "why": "高基字符串可能包含重要ID或编码，直接删除可能损失信息",
+      "how_to_avoid": "对高基字符串进行目标编码或频率编码后再保留"
+    },
+    {
+      "what": "仅使用最大值聚合可能忽略分布信息（如均值、标准差）",
+      "why": "最大值不能反映整体分布，对于某些指标（如逾期金额均值）可能更重要",
+      "how_to_avoid": "在高级方案中增加均值、标准差、计数等统计量"
+    }
+  ],
+  "applicable_when": [
+    "多表数据且子表与主表为多对一关系",
+    "数据量较大，需要快速实现基线模型",
+    "列名遵循特定后缀规则（如Home Credit数据格式）"
+  ],
+  "not_applicable_when": [
+    "子表与主表为一对一关系（无需聚合）",
+    "特征命名无规则，无法自动推断类型",
+    "需要复杂时序特征（如滑动窗口）时，仅用最大值聚合不足"
+  ]
+}

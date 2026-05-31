@@ -1,0 +1,60 @@
+{
+  "competition": "home-credit-default-risk",
+  "kernel_ref": "intro-to-model-tuning-grid-and-random-search",
+  "scenario_tag": "使用网格搜索和随机搜索对LightGBM进行超参数调优，数据集为结构化分类问题，样本量小（10000行）",
+  "data_characteristics": {
+    "data_type": "多表（原始比赛为多表，但本notebook使用了预处理后的子集）",
+    "sample_size": "小（10000行）",
+    "imbalance_ratio": "未明确，但原始比赛正负样本比例严重不平衡（约8%正样本）",
+    "feature_count": "未明确"
+  },
+  "feature_strategies": [],
+  "cv_strategy": {
+    "method": "留出法（train_test_split）",
+    "split_logic": "将数据随机划分为训练集（6000行）和测试集（4000行）",
+    "leakage_prevention": "训练集和测试集随机划分，但未做时间或分组防穿越",
+    "n_folds": 1
+  },
+  "lgb_params": {
+    "final_params": {},
+    "tuning_order": [],
+    "most_sensitive_params": []
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "使用LightGBM加速GBM训练",
+      "description": "选用LightGBM库而非Scikit-Learn实现，因其更快的训练速度和更好的性能",
+      "gain": "显著减少调参时间",
+      "essence": "工程优化（直方图算法、叶子节点并行等）"
+    },
+    {
+      "trick": "网格搜索与随机搜索结合使用",
+      "description": "先使用网格搜索小范围探索，再使用随机搜索大范围快速搜索",
+      "gain": "平衡搜索全面性与计算效率",
+      "essence": "超参数搜索策略"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "在测试集上多次调优导致过拟合",
+      "why": "测试集仅用于最终评估，若反复使用则信息泄露",
+      "how_to_avoid": "严格分离训练集、验证集和测试集，仅在验证集上调优，测试集只用一次"
+    }
+  ],
+  "applicable_when": [
+    "数据集规模中等或较小（万级），计算资源有限",
+    "需要对GBM等模型进行手动超参数搜索",
+    "需要理解超参数影响且愿意尝试多种组合"
+  ],
+  "not_applicable_when": [
+    "数据集极大（百万级以上），网格搜索计算不可行",
+    "数据时序相关，需要时间序列交叉验证而非随机划分",
+    "已有自动化调参工具（如贝叶斯优化）可用且更高效"
+  ]
+}

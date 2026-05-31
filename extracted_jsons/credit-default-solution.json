@@ -1,0 +1,115 @@
+{
+  "competition": "new_kaggle",
+  "kernel_ref": "credit-default-solution",
+  "scenario_tag": "个人信贷违约二分类",
+  "data_characteristics": {
+    "data_type": "单表",
+    "sample_size": "中",
+    "imbalance_ratio": "未知（需从原始数据中计算）",
+    "feature_count": "原始16个特征，含衍生后的多个特征",
+    "target_type": "分类"
+  },
+  "feature_strategies": [
+    {
+      "name": "Credit_Score_isnan",
+      "logic": "创建指示变量，标记Credit Score是否缺失（1缺失，0不缺失）",
+      "why_it_works": "保留缺失模式信息，可能包含与违约相关的模式",
+      "importance": "high",
+      "code_snippet": "df['Credit_Score_isnan'] = 0\ndf.loc[df['Credit Score'].isna(), 'Credit_Score_isnan'] = 1"
+    },
+    {
+      "name": "Annual_Income_isnan",
+      "logic": "创建指示变量，标记Annual Income是否缺失",
+      "why_it_works": "同样保留缺失模式，提升模型对缺失信息的利用",
+      "importance": "high",
+      "code_snippet": "df['Annual_Income_isnan'] = 0\ndf.loc[df['Annual Income'].isna(), 'Annual_Income_isnan'] = 1"
+    },
+    {
+      "name": "Credit Score (填充值)",
+      "logic": "用CatBoost回归模型预测缺失的Credit Score，基于其他非缺失特征",
+      "why_it_works": "利用特征间的相关性进行精准填充，避免简单中位数带来的信息损失",
+      "importance": "high",
+      "code_snippet": "self.model_regr_CrSc = CatBoostRegressor(depth=4, iterations=400, learning_rate=0.05, ...)\nself.model_regr_CrSc.fit(Pool(Xc_train, yc_train, cat_features=feature_names_cat_regr), ...)"
+    },
+    {
+      "name": "Annual Income (填充值)",
+      "logic": "用CatBoost回归模型预测缺失的Annual Income",
+      "why_it_works": "同Credit Score，利用多特征联合预测收入提高填充质量",
+      "importance": "high",
+      "code_snippet": "self.model_regr_AnIn = CatBoostRegressor(depth=6, iterations=500, learning_rate=0.4, ...)\nself.model_regr_AnIn.fit(Pool(Xc_train, yc_train, cat_features=feature_names_cat_regr), ...)"
+    },
+    {
+      "name": "Months since last delinquent (填充值)",
+      "logic": "缺失值填充为0",
+      "why_it_works": "缺失可能表示无逾期记录，填充0符合业务逻辑",
+      "importance": "medium",
+      "code_snippet": "df['Months since last delinquent'] = df['Months since last delinquent'].fillna(0)"
+    },
+    {
+      "name": "Bankruptcies (填充值)",
+      "logic": "缺失值填充为众数",
+      "why_it_works": "破产次数分布偏态，众数代表最常见情况",
+      "importance": "medium",
+      "code_snippet": "df['Bankruptcies'] = df.Bankruptcies.fillna(self.mode[0])"
+    },
+    {
+      "name": "Current Loan Amount (异常值处理)",
+      "logic": "将异常值99999999替换为中位数",
+      "why_it_works": "极端异常值可能是数据录入错误，中位数可减小噪声",
+      "importance": "medium",
+      "code_snippet": "df.loc[df['Current Loan Amount'] == 99999999, 'Current Loan Amount'] = self.medians['Current Loan Amount']"
+    }
+  ],
+  "cv_strategy": {
+    "method": "未在Notebook中体现（推测后续采用交叉验证）",
+    "split_logic": "无",
+    "leakage_prevention": "回归填充时使用训练集内部划分，避免测试集信息泄漏",
+    "n_folds": 5
+  },
+  "lgb_params": {
+    "final_params": {},
+    "tuning_order": [],
+    "most_sensitive_params": []
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "用回归模型填充数值型缺失特征",
+      "description": "对Credit Score和Annual Income分别训练CatBoost回归模型，用非缺失样本预测缺失值",
+      "gain": "填充精度高于均值/中位数，保留特征间关系，提升下游分类模型性能",
+      "essence": "将缺失值填充转化为有监督的预测任务，利用特征相关性减少偏差"
+    },
+    {
+      "trick": "缺失标志变量",
+      "description": "为每个有缺失的数值特征创建二值指示变量，标记是否原始缺失",
+      "gain": "使模型能学到缺失模式本身的预测能力，弥补填充误差",
+      "essence": "将缺失机制作为额外特征纳入模型，允许树模型捕捉非线性缺失模式"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "在回归填充时可能引入目标泄漏",
+      "why": "若回归模型使用了与目标（Credit Default）高度相关的特征，填充值可能间接包含未来信息",
+      "how_to_avoid": "确保回归训练集与分类模型训练集严格分离，或使用时间序列划分（若有时序信息）"
+    },
+    {
+      "what": "过度依赖简单填充（如众数、0填充）",
+      "why": "对于Bankruptcies等低频事件，众数填充可能抹去重要区分信息",
+      "how_to_avoid": "对重要特征应使用更精细的填充方法（如回归）或保留缺失标志"
+    }
+  ],
+  "applicable_when": [
+    "数值型特征缺失较多且与其他特征存在线性或非线性相关时",
+    "缺失模式本身可能携带预测信息（如缺失代表无事件发生）"
+  ],
+  "not_applicable_when": [
+    "缺失完全随机（MCAR）且无模式可学",
+    "缺失值比例极高（>80%）时回归预测不可靠",
+    "类别特征缺失频繁且无法用众数或模型填充"
+  ]
+}

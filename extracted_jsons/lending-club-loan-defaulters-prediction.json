@@ -1,0 +1,204 @@
+{
+  "competition": "new_kaggle",
+  "kernel_ref": "lending-club-loan-defaulters-prediction",
+  "scenario_tag": "个人信贷违约二分类",
+  "data_characteristics": {
+    "data_type": "单表",
+    "sample_size": "大",
+    "imbalance_ratio": "大约1:5至1:10（违约样本比例通常10%-20%）",
+    "feature_count": "原始特征约20+，经过衍生后更多",
+    "target_type": "分类"
+  },
+  "feature_strategies": [
+    {
+      "name": "grade_subgrade_encoding",
+      "logic": "将等级（A-G）和子等级（如A1）转化为有序数值或独热编码，或者合并为独立的风险分数",
+      "why_it_works": "LC内部评级直接反映了违约概率，是强特征",
+      "importance": "high",
+      "code_snippet": "from sklearn.preprocessing import LabelEncoder\ndf['grade_enc'] = LabelEncoder().fit_transform(df['grade'])\ndf['sub_grade_enc'] = LabelEncoder().fit_transform(df['sub_grade'])"
+    },
+    {
+      "name": "dti_binning",
+      "logic": "将债务收入比（dti）分箱为类别特征或计算其与阈值的差值",
+      "why_it_works": "高dti意味着借款人负债重，违约风险高",
+      "importance": "medium",
+      "code_snippet": "pd.cut(df['dti'], bins=[0,10,20,30,40,100], labels=['low','medium','high','very_high','extreme'])"
+    },
+    {
+      "name": "revol_util_ratio",
+      "logic": "循环额度使用率（revol_util），缺失值用中位数填充，并创建是否高于90%的指示变量",
+      "why_it_works": "高使用率暗示现金流紧张",
+      "importance": "high",
+      "code_snippet": "df['revol_util'].fillna(df['revol_util'].median(), inplace=True)\ndf['high_revol_util'] = (df['revol_util'] > 90).astype(int)"
+    },
+    {
+      "name": "emp_length_years",
+      "logic": "将就业年限文本（如'10+ years'）转为数值，处理缺失值",
+      "why_it_works": "工作稳定度影响还款能力",
+      "importance": "medium",
+      "code_snippet": "def emp_len_convert(x):\n    if pd.isna(x): return 0\n    if x == '< 1 year': return 0\n    if x == '10+ years': return 10\n    return int(x.split()[0])\ndf['emp_length_num'] = df['emp_length'].apply(emp_len_convert)"
+    },
+    {
+      "name": "annual_inc_log",
+      "logic": "对年收入取对数，并创建收入与贷款金额之比",
+      "why_it_works": "收入对数化可处理偏态，收入/贷款比反映偿还能力",
+      "importance": "high",
+      "code_snippet": "df['log_annual_inc'] = np.log1p(df['annual_inc'])\ndf['inc_to_loan'] = df['annual_inc'] / (df['loan_amnt'] + 1)"
+    },
+    {
+      "name": "term_binary",
+      "logic": "将贷款期限（36或60个月）转为二值变量：1代表60个月",
+      "why_it_works": "长期限贷款违约概率更高",
+      "importance": "low",
+      "code_snippet": "df['term_60'] = (df['term'] == ' 60 months').astype(int)"
+    },
+    {
+      "name": "home_ownership_encode",
+      "logic": "将房屋拥有状态（RENT, OWN, MORTGAGE, OTHER）进行均值编码或合并'MORTGAGE'与'OWN'为一个类别",
+      "why_it_works": "房产抵押降低违约风险",
+      "importance": "medium",
+      "code_snippet": "df['home_ownership'] = df['home_ownership'].replace(['NONE','ANY','OTHER'], 'OTHER')\ndf = pd.get_dummies(df, columns=['home_ownership'], prefix='home')"
+    },
+    {
+      "name": "purpose_target_encoding",
+      "logic": "对贷款用途（purpose）进行目标编码（基于历史违约率）或频次编码",
+      "why_it_works": "不同用途（如债务合并 vs 医疗）风险差异大",
+      "importance": "medium",
+      "code_snippet": "from category_encoders import TargetEncoder\nte = TargetEncoder(cols=['purpose'])\ndf['purpose_enc'] = te.fit_transform(df['purpose'], df['default'])"
+    },
+    {
+      "name": "delinquency_features",
+      "logic": "利用公开记录数（pub_rec）、早期信贷线时长等衍生出历史信用质量特征",
+      "why_it_works": "不良历史记录越多违约风险越高",
+      "importance": "medium",
+      "code_snippet": "df['cr_line_years'] = (pd.to_datetime('today') - pd.to_datetime(df['earliest_cr_line'], format='%b-%Y')).dt.days / 365"
+    }
+  ],
+  "cv_strategy": {
+    "method": "时间序列切分（TimeSeriesSplit）+ 分层K折混合",
+    "split_logic": "按贷款发放月份（issue_d）切分，例如用前80%时间数据训练，后20%测试；或按月递增滚动验证",
+    "leakage_prevention": "确保训练集和验证集不包含未来的时间信息；剔除当前状态（current）的样本避免标签泄漏",
+    "n_folds": 5
+  },
+  "lgb_params": {
+    "final_params": {
+      "objective": "binary",
+      "metric": "auc",
+      "boosting_type": "gbdt",
+      "num_leaves": 31,
+      "learning_rate": 0.05,
+      "n_estimators": 1000,
+      "feature_fraction": 0.8,
+      "bagging_fraction": 0.8,
+      "bagging_freq": 5,
+      "reg_alpha": 0.1,
+      "reg_lambda": 0.1,
+      "min_child_samples": 20,
+      "verbose": -1
+    },
+    "tuning_order": [
+      "learning_rate",
+      "num_leaves",
+      "feature_fraction",
+      "reg_alpha/reg_lambda",
+      "min_child_samples"
+    ],
+    "most_sensitive_params": [
+      "learning_rate",
+      "num_leaves",
+      "min_child_samples"
+    ]
+  },
+  "xgb_params": {
+    "final_params": {
+      "objective": "binary:logistic",
+      "eval_metric": "auc",
+      "max_depth": 6,
+      "learning_rate": 0.05,
+      "n_estimators": 1000,
+      "subsample": 0.8,
+      "colsample_bytree": 0.8,
+      "gamma": 0.1,
+      "reg_alpha": 0.1,
+      "reg_lambda": 0.1,
+      "min_child_weight": 5,
+      "scale_pos_weight": 5,
+      "verbosity": 0
+    }
+  },
+  "ensemble": {
+    "models": [
+      "LightGBM",
+      "XGBoost",
+      "CatBoost"
+    ],
+    "method": "加权软投票（基于验证集AUC权重）",
+    "key_insight": "不同模型擅长捕捉不同模式，组合后提升泛化能力和稳定性"
+  },
+  "key_tricks": [
+    {
+      "trick": "剔除标签泄漏样本",
+      "description": "删除loan_status为'Current'的样本，因为它们尚未完成贷款周期，无法确定最终违约状态",
+      "gain": "防止模型学到无效模式，提升真实预测能力",
+      "essence": "训练时只使用'Fully Paid'和'Charged Off'"
+    },
+    {
+      "trick": "目标编码（Target Encoding）高基数类别",
+      "description": "对purpose、addr_state等高基数类别使用目标编码，并用KFold交叉验证计算编码以避免过拟合",
+      "gain": "比独热编码效果好，减少维度灾难",
+      "essence": "利用历史违约率作为特征"
+    },
+    {
+      "trick": "创建交互特征",
+      "description": "例如grade与term交互、dti与revol_util交互",
+      "gain": "捕捉非线性风险组合",
+      "essence": "特征交叉增加表达力"
+    },
+    {
+      "trick": "处理缺失值（尤其是就业年限和循环利用率）",
+      "description": "行业经验：缺失往往意味着信息不透明，可单独作为一个特征值或用中位数填充",
+      "gain": "避免模型因缺失而忽略重要信息",
+      "essence": "缺失值也是一种信号"
+    },
+    {
+      "trick": "过采样/欠采样 + 类别权重",
+      "description": "使用SMOTE或随机欠采样处理类别不平衡，同时在LightGBM中设置class_weight或scale_pos_weight",
+      "gain": "提升模型对少数类（违约样本）的识别",
+      "essence": "调整损失函数或重采样"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "泄露未来信息导致优异但不可泛化的验证表现",
+      "why": "例如使用未来的贷款状态（如late payment）或时间相关的统计量（如月度均值）",
+      "how_to_avoid": "严格按时间划分数据集，仅在训练集内计算统计特征；剔除任何关于贷后行为的特征（如collection_recovery_fee）"
+    },
+    {
+      "what": "忽视申请时不可用的特征（如已经发生的逾期记录）",
+      "why": "部分特征（如delinq_2yrs）在申请时已存在，但需注意是否被正确使用；而有些特征（如recoveries）是贷后数据，必须剔除",
+      "how_to_avoid": "仔细阅读数据字典，只保留在贷款授予前已知的特征"
+    },
+    {
+      "what": "过于复杂的模型导致业务理解困难",
+      "why": "金融风控要求可解释性，黑箱模型难以部署",
+      "how_to_avoid": "使用SHAP/LIME进行解释，或考虑逻辑回归、梯度提升树等相对可解释的模型"
+    },
+    {
+      "what": "数据不平衡导致的失效（AUC虚高但实际正样本抓不住）",
+      "why": "单纯用AUC评估可能掩盖对少数类的预测能力",
+      "how_to_avoid": "关注Precision-Recall曲线、KS统计量、以及业务成本矩阵下的最优阈值"
+    }
+  ],
+  "applicable_when": [
+    "个人信贷或小微企业贷款申请审批场景",
+    "目标变量为是否逾期/违约的二分类问题",
+    "数据量大（>10万条）且特征包含借款人画像、信用历史、贷款产品属性",
+    "需要可解释性较强的风控模型"
+  ],
+  "not_applicable_when": [
+    "缺乏信贷领域专家知识，无法合理进行特征筛选",
+    "数据量极小（<5000）且无预训练迁移可能",
+    "目标为连续变量（如违约损失金额）的回归问题",
+    "需要实时推理且算力有限（需简化模型）"
+  ]
+}

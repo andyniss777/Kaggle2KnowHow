@@ -1,0 +1,81 @@
+{
+  "competition": "new_kaggle",
+  "kernel_ref": "german-credit-analysis-a-risk-perspective",
+  "scenario_tag": "个人信贷违约二分类（基于客户月度档案预测未来支付违约）",
+  "data_characteristics": {
+    "data_type": "时序多记录（每个客户多个statement日期），处理后变为单表（每个客户取最新记录）",
+    "sample_size": "大（工业规模数据，训练集和测试集使用feather格式加载，行数未明确但量级大）",
+    "imbalance_ratio": "原始负类（违约）被下采样至5%，训练标签中正负样本比例受此影响，但分布图显示非极端不平衡",
+    "feature_count": "较多，原始特征包括D_*、S_*、P_*、B_*、R_*共5类，其中11个分类特征，数值特征数量未明确",
+    "target_type": "分类（二分类：0=非违约，1=违约）"
+  },
+  "feature_strategies": [
+    {
+      "name": "customer_latest_profile",
+      "logic": "对每个customer_ID，按statement日期（S_2）取最后一条记录作为该客户的静态特征",
+      "why_it_works": "最新档案最能反映客户当前信用状态，消除时序冗余，简化建模",
+      "importance": "high",
+      "code_snippet": "train_df = train_df.groupby('customer_ID').tail(1).reset_index(drop=True)"
+    },
+    {
+      "name": "iv_feature_selection",
+      "logic": "对每个特征使用optbinning计算WOE和IV值，根据IV值筛选预测能力强的特征（未展示具体阈值）",
+      "why_it_works": "IV值衡量特征对好坏客户的区分能力，传统信用评分卡常用，有效降噪",
+      "importance": "medium",
+      "code_snippet": "optb = optbinning.OptimalBinning(dtype='numerical'/'categorical')\\noptb.fit(train_df[col], train_df['target'])\\nbinning_table = optb.binning_table\\niv_score_dict[col] = binning_table.iv"
+    }
+  ],
+  "cv_strategy": {
+    "method": "未在Notebook中明确指定",
+    "split_logic": "无法推断",
+    "leakage_prevention": "训练集与测试集客户ID和时间线均无重叠，防止了时序泄露",
+    "n_folds": 5
+  },
+  "lgb_params": {
+    "final_params": {},
+    "tuning_order": [],
+    "most_sensitive_params": []
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "WOE/IV特征筛选",
+      "description": "使用最优分箱（OptimalBinning）计算每个特征的WOE和IV，用于评估特征预测力并可能进行筛选",
+      "gain": "减少冗余特征，提升模型稳健性和解释性",
+      "essence": "基于单变量区分能力的经典信用评分特征工程"
+    },
+    {
+      "trick": "跨时间点聚合取最新",
+      "description": "对于每个客户的多条月度记录，仅保留时间上最新的记录作为预测输入",
+      "gain": "简化数据结构，避免时间序列建模复杂性，同时聚焦当前状态",
+      "essence": "将时序问题转化为静态二分类问题，适合以最新行为预测未来违约"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "仅取最新记录可能丢失时序趋势信息",
+      "why": "客户的信用行为演化趋势（如余额上升、逾期次数增加）对预测违约有重要价值，但被忽略",
+      "how_to_avoid": "可考虑加入时序聚合特征（如均值、斜率、最近N期变化）或使用时序模型"
+    },
+    {
+      "what": "IV筛选可能过度依赖单变量相关性",
+      "why": "IV值不能捕捉特征间的交互作用，可能漏掉重要组合特征",
+      "how_to_avoid": "结合多变量选择方法（如L1正则化、特征重要性）进行互补"
+    }
+  ],
+  "applicable_when": [
+    "拥有多时间点客户档案数据的信贷风控场景",
+    "需要快速建立基线模型且注重特征可解释性",
+    "业务要求严格区分好坏客户（信用评分卡场景）"
+  ],
+  "not_applicable_when": [
+    "数据仅为客户单条静态记录，无时间维度",
+    "客户行为时间序列中蕴含关键趋势信息且不可忽略",
+    "需要捕捉非线性交互及高阶特征关系"
+  ]
+}

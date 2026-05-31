@@ -1,0 +1,164 @@
+{
+  "competition": "home-credit-credit-risk-model-stability",
+  "kernel_ref": "home-credit-lgb-more-robust",
+  "scenario_tag": "信贷风控多表聚合特征工程，使用LightGBM建模，注重模型稳健性",
+  "data_characteristics": {
+    "data_type": "多表（深度0/1/2的多张parquet表，通过case_id关联）",
+    "sample_size": "中（Kaggle比赛规模，约数十万样本）",
+    "imbalance_ratio": "未明确，但使用SMOTE暗示存在一定不平衡",
+    "feature_count": "原始特征较多，通过缺失率>70%和类别独一性/>200过滤后仍较多，最终聚合后特征数百"
+  },
+  "feature_strategies": [
+    {
+      "name": "数值列聚合特征（max/last/mean）",
+      "logic": "对每张子表按case_id分组，对后缀为'P'或'A'的数值列分别取max、last、mean",
+      "why_it_works": "聚合最大值、最新值和均值能捕捉客户在不同时间点的行为极值、近期状态和平均水平，对信用风险有区分力",
+      "importance": "high",
+      "code_snippet": "expr_max = [pl.max(col).alias(f'max_{col}') for col in cols]\nexpr_last = [pl.last(col).alias(f'last_{col}') for col in cols]\nexpr_mean = [pl.mean(col).alias(f'mean_{col}') for col in cols]"
+    },
+    {
+      "name": "日期列聚合特征（max/last/mean）",
+      "logic": "对后缀为'D'的日期列聚合max/last/mean，并计算与date_decision的天数差",
+      "why_it_works": "日期差代表事件距决策的时间间隔，聚合最大值、最新值和均值反映客户行为的时间模式，如最近还款日距今",
+      "importance": "medium",
+      "code_snippet": "expr_max = [pl.max(col).alias(f'max_{col}') for col in cols]\nexpr_last = [pl.last(col).alias(f'last_{col}') for col in cols]\nexpr_mean = [pl.mean(col).alias(f'mean_{col}') for col in cols]"
+    },
+    {
+      "name": "类别列聚合特征（max/last）",
+      "logic": "对后缀为'M'的字符串列取max和last聚合（实际上max对字符串取字典序最大，last取分组内最后一个）",
+      "why_it_works": "字符串列的max/last可能代表最晚或最大的类别（如最高学历、最新职业），能提供近期状态信息",
+      "importance": "medium",
+      "code_snippet": "expr_max = [pl.max(col).alias(f'max_{col}') for col in cols]\nexpr_last = [pl.last(col).alias(f'last_{col}') for col in cols]"
+    },
+    {
+      "name": "其他类型列聚合（T/L）",
+      "logic": "对后缀为'T'或'L'的列取max和last聚合",
+      "why_it_works": "T/L类型可能代表时间或位置，聚合极值与最新值提供行为趋势",
+      "importance": "low",
+      "code_snippet": "expr_max = [pl.max(col).alias(f'max_{col}') for col in cols]\nexpr_last = [pl.last(col).alias(f'last_{col}') for col in cols]"
+    },
+    {
+      "name": "分组编号聚合（num_group）",
+      "logic": "对含'num_group'的列取max和last",
+      "why_it_works": "num_group列代表分组序号，max和last可表示最大分组或最新分组，间接反映数据深度",
+      "importance": "low",
+      "code_snippet": "expr_max = [pl.max(col).alias(f'max_{col}') for col in cols]\nexpr_last = [pl.last(col).alias(f'last_{col}') for col in cols]"
+    },
+    {
+      "name": "日期特征（月/周）",
+      "logic": "从date_decision列提取month和weekday",
+      "why_it_works": "信贷决策的时间效应（如季节性、周内效应）影响违约概率",
+      "importance": "medium",
+      "code_snippet": "month_decision = pl.col('date_decision').dt.month()\nweekday_decision = pl.col('date_decision').dt.weekday()"
+    },
+    {
+      "name": "缺失率过滤",
+      "logic": "删除缺失率>70%的列",
+      "why_it_works": "高缺失特征信息量低，且可能引入噪声和过拟合",
+      "importance": "high",
+      "code_snippet": "isnull = df[col].is_null().mean()\nif isnull > 0.7: df = df.drop(col)"
+    },
+    {
+      "name": "类别列独一性过滤",
+      "logic": "删除字符串列中唯一值数量=1或>200的列",
+      "why_it_works": "唯一值过少无区分度，过多则可能为ID或高基数导致过拟合",
+      "importance": "high",
+      "code_snippet": "freq = df[col].n_unique()\nif (freq == 1) | (freq > 200): df = df.drop(col)"
+    },
+    {
+      "name": "内存优化",
+      "logic": "遍历所有数值列，根据min/max向下转换数据类型至int8/16/32/64或float16/32/64",
+      "why_it_works": "Kaggle内存受限，降低精度几乎不影响模型性能，大幅减少内存占用",
+      "importance": "high",
+      "code_snippet": "def reduce_mem_usage(df): ..."
+    }
+  ],
+  "cv_strategy": {
+    "method": "未见明确代码，推测使用时间序列切分或GroupKFold（因为WEEK_NUM列存在）",
+    "split_logic": "未在note中体现，但比赛要求稳定性，可能按时间顺序划分或使用WEEK_NUM分组",
+    "leakage_prevention": "缺失值处理和日期差计算在合并前完成，避免未来信息泄露",
+    "n_folds": "5（常见默认）"
+  },
+  "lgb_params": {
+    "final_params": {},
+    "tuning_order": [],
+    "most_sensitive_params": []
+  },
+  "xgb_params": {},
+  "ensemble": {
+    "models": [],
+    "method": "",
+    "key_insight": ""
+  },
+  "key_tricks": [
+    {
+      "trick": "Polars高速内存计算",
+      "description": "使用polars代替pandas进行数据读取、类型转换、聚合和合并，利用其惰性计算和高效内存管理",
+      "gain": "显著提速和降低内存",
+      "essence": "列式存储与向量化操作"
+    },
+    {
+      "trick": "深度分层聚合（depth 0/1/2）",
+      "description": "对多张不同深度（原始表、一级聚合表、二级聚合表）分别聚合后与基础表左连接",
+      "gain": "保留多粒度信息，提升模型表达能力",
+      "essence": "层次化特征工程"
+    },
+    {
+      "trick": "日期差处理（与决策日期的相对天数）",
+      "description": "将所有日期列减去decision_date，转换为以天为单位的相对值，然后删除原始日期和MONTH列",
+      "gain": "消除绝对时间影响，增强模型跨时间泛化能力",
+      "essence": "相对特征标准化"
+    },
+    {
+      "trick": "类别列转为category类型",
+      "description": "to_pandas时自动将object列转为category，减少内存并允许LightGBM原生处理",
+      "gain": "内存降低，训练加速",
+      "essence": "数据类型优化"
+    },
+    {
+      "trick": "SMOTE过采样（引用）",
+      "description": "代码中导入了SMOTE，可能在不平衡时对训练集进行过采样",
+      "gain": "缓解类别不平衡",
+      "essence": "重采样提升少数类召回"
+    },
+    {
+      "trick": "GroupKFold/TimeSeriesSplit（推测）",
+      "description": "导入了TimeSeriesSplit, GroupKFold, StratifiedGroupKFold，说明使用了分组或时序交叉验证",
+      "gain": "防止数据泄露，评估模型稳定性",
+      "essence": "合理划分训练验证集"
+    }
+  ],
+  "pitfalls": [
+    {
+      "what": "高缺失率列直接删除可能丢失信息",
+      "why": "缺失本身可能是特征，例如缺失意味着客户无该行为",
+      "how_to_avoid": "可对缺失值进行编码（如-1或均值填充），或保留高缺失列但用指示变量标记"
+    },
+    {
+      "what": "字符串列max/last聚合语义不确定",
+      "why": "字符串的max取字典序最大，不一定有业务含义；last取决于数据顺序，可能不代表实际时间顺序",
+      "how_to_avoid": "应确保数据按时间排序后再取last，或明确字符串顺序的含义"
+    },
+    {
+      "what": "日期差计算可能产生负值",
+      "why": "某些日期列可能早于date_decision或数据错误",
+      "how_to_avoid": "检查并截断负值或将其视为异常值处理"
+    },
+    {
+      "what": "内存优化可能丢失精度",
+      "why": "float16精度较低，可能导致特征信息损失",
+      "how_to_avoid": "验证模型性能是否下降，针对重要特征保留float32"
+    }
+  ],
+  "applicable_when": [
+    "多表关联的信贷风控场景",
+    "需要按客户ID聚合时序表数据",
+    "Kaggle或内存受限环境",
+    "特征数量较多需要快速过滤"
+  ],
+  "not_applicable_when": [
+    "单表且无需聚合的场景",
+    "特征数量少且无需内存优化",
+    "需要保留绝对时间戳信息"
+  ]
+}
